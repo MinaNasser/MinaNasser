@@ -74,7 +74,7 @@
 <table border="0" width="100%">
   <tr>
     <td width="50%" align="center">
-      <img src="https://github-readme-streak-stats-psi-eosin.vercel.app?user=MinaNasser&theme=radical&border_radius=10&hide_border=true&date_format=j%20M%5B%20Y%5D&stroke=00A86B&ring=00A86B" alt="GitHub Streak" width="100%" />
+      <img src="https://github-readme-streak-stats-psi-eosin.vercel.app?user=MinaNasser&theme=radical&border_radius=10&hide_border=true&date_format=j%20M%5B%20Y%5D&stroke=00A86B&ring=00A86B" alt="GitHub Streak"  width="100%" />
     </td>
     <td width="50%" align="center">
       <img src="https://git-hub-stats-card-generator.vercel.app/api/svg?username=MinaNasser&type=languages&theme=radical&border_radius=10&hide_border=true" alt="Top Languages" width="100%" />
