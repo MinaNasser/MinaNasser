@@ -1,7 +1,23 @@
-name: GitHub Snake Game
+
+# =========================================================
+# GitHub Contribution Snake
+# Mina Nasser Enjilizy — My Engineering Journey
+#
+# Responsibilities:
+# - Generate contribution snake animations
+# - Support GitHub dark and light themes
+# - Publish generated assets to the output branch
+# =========================================================
+
+name: Generate Contribution Snake
+
+# =========================================================
+# 01. Workflow Triggers
+# =========================================================
 
 on:
   schedule:
+    # Run daily at 00:00 UTC
     - cron: "0 0 * * *"
 
   workflow_dispatch:
@@ -9,41 +25,107 @@ on:
   push:
     branches:
       - main
+
     paths:
       - ".github/workflows/snake.yml"
+
+# =========================================================
+# 02. Workflow Permissions
+# =========================================================
 
 permissions:
   contents: write
 
+# =========================================================
+# 03. Concurrency Control
+# =========================================================
+
 concurrency:
-  group: github-snake
+  group: github-contribution-snake
   cancel-in-progress: true
+
+# =========================================================
+# 04. Jobs
+# =========================================================
 
 jobs:
   generate:
-    name: Generate Contribution Snake
+    name: Generate and Publish Snake
+
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+
+    timeout-minutes: 10
 
     steps:
+
+      # ---------------------------------------------------
+      # 01. Checkout Repository
+      # ---------------------------------------------------
+
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Generate Snake Animations
+      # ---------------------------------------------------
+      # 02. Generate Contribution Animations
+      # ---------------------------------------------------
+
+      - name: Generate Contribution Snake
         uses: Platane/snk@v3
+
         with:
           github_user_name: ${{ github.repository_owner }}
+
           outputs: |
-            dist/github-snake.svg?color_snake=00A86B&color_dots=#90EE90,#3CB371,#2E8B57,#1E5A3A,#0F3B21
-            dist/github-snake-dark.svg?palette=github-dark&color_snake=00A86B&color_dots=#1E5A3A,#2E8B57,#3CB371,#50C878,#00A86B
-            dist/github-snake.gif?color_snake=00A86B&color_dots=#90EE90,#3CB371,#2E8B57,#1E5A3A,#0F3B21
+            dist/github-snake.svg?palette=github-light&color_snake=#00A86B&color_dots=#EBEDF0,#9BE9A8,#40C463,#30A14E,#216E39
+            dist/github-snake-dark.svg?palette=github-dark&color_snake=#00A86B&color_dots=#161B22,#0E4429,#006D32,#26A641,#39D353
+            dist/github-snake.gif?palette=github-light&color_snake=#00A86B&color_dots=#EBEDF0,#9BE9A8,#40C463,#30A14E,#216E39
+
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Deploy Snake Animations
+      # ---------------------------------------------------
+      # 03. Validate Generated Assets
+      # ---------------------------------------------------
+
+      - name: Validate Generated Assets
+        shell: bash
+
+        run: |
+          set -euo pipefail
+
+          echo "Validating generated contribution assets..."
+
+          for file in \
+            dist/github-snake.svg \
+            dist/github-snake-dark.svg \
+            dist/github-snake.gif
+          do
+            if [ ! -s "$file" ]; then
+              echo "::error::Missing or empty generated asset: $file"
+              exit 1
+            fi
+
+            echo "Validated: $file"
+          done
+
+          echo "All contribution assets are available."
+
+          ls -lh dist/
+
+      # ---------------------------------------------------
+      # 04. Publish Generated Assets
+      # ---------------------------------------------------
+
+      - name: Publish Contribution Assets
         uses: peaceiris/actions-gh-pages@v4
+
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
+
           publish_dir: ./dist
+
           publish_branch: output
-          commit_message: "chore: update GitHub contribution snake"
+
+          commit_message: "chore: update contribution snake assets"
+
+          enable_jekyll: false

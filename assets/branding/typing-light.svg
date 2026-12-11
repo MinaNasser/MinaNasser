@@ -1,0 +1,318 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1000"
+     height="65"
+     viewBox="0 0 1000 65"
+     role="img"
+     aria-labelledby="title description">
+
+  <title id="title">
+    Engineering Focus — Light Mode
+  </title>
+
+  <desc id="description">
+    Backend development, secure multi-tenant APIs,
+    software architecture, and full-stack engineering.
+  </desc>
+
+  <!-- =========================================
+       01. Animation Styles
+  ========================================== -->
+
+  <style>
+
+    .typing-text {
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      font-size: 20px;
+      font-weight: 600;
+      fill: #047857;
+    }
+
+    .typing-group {
+      opacity: 0;
+    }
+
+    .cursor {
+      fill: #047857;
+      animation: cursor-blink 0.8s step-end infinite;
+    }
+
+    @keyframes cursor-blink {
+      0%, 100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      .typing-group {
+        display: none;
+      }
+
+      .static-text {
+        display: inline;
+      }
+
+    }
+
+  </style>
+
+  <!-- =========================================
+       02. Typing Masks
+  ========================================== -->
+
+  <defs>
+
+    <!-- Backend Engineering -->
+    <clipPath id="typing-mask-1">
+
+      <rect x="0"
+            y="0"
+            width="0"
+            height="65">
+
+        <animate attributeName="width"
+                 values="0;396;396;0;0"
+                 keyTimes="0;0.075;0.175;0.225;1"
+                 dur="24s"
+                 calcMode="linear"
+                 repeatCount="indefinite"/>
+
+      </rect>
+
+    </clipPath>
+
+    <!-- API Security & Multi-Tenancy -->
+    <clipPath id="typing-mask-2">
+
+      <rect x="0"
+            y="0"
+            width="0"
+            height="65">
+
+        <animate attributeName="width"
+                 values="0;0;420;420;0;0"
+                 keyTimes="0;0.25;0.325;0.425;0.475;1"
+                 dur="24s"
+                 calcMode="linear"
+                 repeatCount="indefinite"/>
+
+      </rect>
+
+    </clipPath>
+
+    <!-- Software Architecture -->
+    <clipPath id="typing-mask-3">
+
+      <rect x="0"
+            y="0"
+            width="0"
+            height="65">
+
+        <animate attributeName="width"
+                 values="0;0;516;516;0;0"
+                 keyTimes="0;0.50;0.575;0.675;0.725;1"
+                 dur="24s"
+                 calcMode="linear"
+                 repeatCount="indefinite"/>
+
+      </rect>
+
+    </clipPath>
+
+    <!-- Full Stack Engineering -->
+    <clipPath id="typing-mask-4">
+
+      <rect x="0"
+            y="0"
+            width="0"
+            height="65">
+
+        <animate attributeName="width"
+                 values="0;0;564;564;0;0"
+                 keyTimes="0;0.75;0.825;0.925;0.975;1"
+                 dur="24s"
+                 calcMode="linear"
+                 repeatCount="indefinite"/>
+
+      </rect>
+
+    </clipPath>
+
+  </defs>
+
+  <!-- =========================================
+       03. Backend Engineering
+  ========================================== -->
+
+  <g class="typing-group"
+     transform="translate(302,0)">
+
+    <!-- Sequence Visibility -->
+    <animate attributeName="opacity"
+             values="1;0;0"
+             keyTimes="0;0.25;1"
+             calcMode="discrete"
+             dur="24s"
+             repeatCount="indefinite"/>
+
+    <!-- Typing Text -->
+    <text class="typing-text"
+          x="0"
+          y="40"
+          textLength="396"
+          lengthAdjust="spacingAndGlyphs"
+          clip-path="url(#typing-mask-1)">Building Scalable Backend Systems</text>
+
+    <!-- Animated Cursor -->
+    <rect class="cursor"
+          x="0"
+          y="22"
+          width="2"
+          height="23">
+
+      <animate attributeName="x"
+               values="0;396;396;0;0"
+               keyTimes="0;0.075;0.175;0.225;1"
+               dur="24s"
+               repeatCount="indefinite"/>
+
+    </rect>
+
+  </g>
+
+  <!-- =========================================
+       04. API Security & Multi-Tenancy
+  ========================================== -->
+
+  <g class="typing-group"
+     transform="translate(290,0)">
+
+    <!-- Sequence Visibility -->
+    <animate attributeName="opacity"
+             values="0;1;0;0"
+             keyTimes="0;0.25;0.50;1"
+             calcMode="discrete"
+             dur="24s"
+             repeatCount="indefinite"/>
+
+    <!-- Typing Text -->
+    <text class="typing-text"
+          x="0"
+          y="40"
+          textLength="420"
+          lengthAdjust="spacingAndGlyphs"
+          clip-path="url(#typing-mask-2)">Designing Secure Multi-Tenant APIs</text>
+
+    <!-- Animated Cursor -->
+    <rect class="cursor"
+          x="0"
+          y="22"
+          width="2"
+          height="23">
+
+      <animate attributeName="x"
+               values="0;0;420;420;0;0"
+               keyTimes="0;0.25;0.325;0.425;0.475;1"
+               dur="24s"
+               repeatCount="indefinite"/>
+
+    </rect>
+
+  </g>
+
+  <!-- =========================================
+       05. Software Architecture
+  ========================================== -->
+
+  <g class="typing-group"
+     transform="translate(242,0)">
+
+    <!-- Sequence Visibility -->
+    <animate attributeName="opacity"
+             values="0;1;0;0"
+             keyTimes="0;0.50;0.75;1"
+             calcMode="discrete"
+             dur="24s"
+             repeatCount="indefinite"/>
+
+    <!-- Typing Text -->
+    <text class="typing-text"
+          x="0"
+          y="40"
+          textLength="516"
+          lengthAdjust="spacingAndGlyphs"
+          clip-path="url(#typing-mask-3)">Engineering Reliable Software Architecture</text>
+
+    <!-- Animated Cursor -->
+    <rect class="cursor"
+          x="0"
+          y="22"
+          width="2"
+          height="23">
+
+      <animate attributeName="x"
+               values="0;0;516;516;0;0"
+               keyTimes="0;0.50;0.575;0.675;0.725;1"
+               dur="24s"
+               repeatCount="indefinite"/>
+
+    </rect>
+
+  </g>
+
+  <!-- =========================================
+       06. Full Stack Engineering
+  ========================================== -->
+
+  <g class="typing-group"
+     transform="translate(218,0)">
+
+    <!-- Sequence Visibility -->
+    <animate attributeName="opacity"
+             values="0;1;0"
+             keyTimes="0;0.75;1"
+             calcMode="discrete"
+             dur="24s"
+             repeatCount="indefinite"/>
+
+    <!-- Typing Text -->
+    <text class="typing-text"
+          x="0"
+          y="40"
+          textLength="564"
+          lengthAdjust="spacingAndGlyphs"
+          clip-path="url(#typing-mask-4)">Delivering End-to-End .NET &amp; Angular Solutions</text>
+
+    <!-- Animated Cursor -->
+    <rect class="cursor"
+          x="0"
+          y="22"
+          width="2"
+          height="23">
+
+      <animate attributeName="x"
+               values="0;0;564;564;0;0"
+               keyTimes="0;0.75;0.825;0.925;0.975;1"
+               dur="24s"
+               repeatCount="indefinite"/>
+
+    </rect>
+
+  </g>
+
+  <!-- =========================================
+       07. Reduced Motion Fallback
+  ========================================== -->
+
+  <text class="typing-text static-text"
+        x="500"
+        y="40"
+        text-anchor="middle"
+        display="none">Building secure, scalable, and maintainable software.</text>
+
+</svg>
