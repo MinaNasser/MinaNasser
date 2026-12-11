@@ -1,0 +1,240 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1000"
+     height="300"
+     viewBox="0 0 1000 300"
+     role="img"
+     aria-labelledby="title description">
+
+  <title id="title">
+    Mina Nasser Enjilizy — Software Engineer
+  </title>
+
+  <desc id="description">
+    Software Engineer specializing in .NET, Angular,
+    and Software Architecture.
+  </desc>
+
+  <!-- =========================================
+       01. Design Definitions
+  ========================================== -->
+
+  <defs>
+
+    <!-- Background Gradient -->
+    <linearGradient id="background"
+                    x1="0%" y1="0%"
+                    x2="100%" y2="100%">
+
+      <stop offset="0%" stop-color="#0D1117"/>
+      <stop offset="55%" stop-color="#101F1C"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+
+    </linearGradient>
+
+    <!-- Engineering Grid -->
+    <pattern id="engineering-grid"
+             width="40"
+             height="40"
+             patternUnits="userSpaceOnUse">
+
+      <path d="M40 0 H0 V40"
+            fill="none"
+            stroke="#34D399"
+            stroke-width="0.5"
+            opacity="0.12"/>
+
+    </pattern>
+
+    <!-- Ambient Glow -->
+    <radialGradient id="ambient-glow">
+
+      <stop offset="0%"
+            stop-color="#00A86B"
+            stop-opacity="0.14"/>
+
+      <stop offset="100%"
+            stop-color="#00A86B"
+            stop-opacity="0"/>
+
+    </radialGradient>
+
+    <!-- Rounded Container -->
+    <clipPath id="banner-clip">
+
+      <rect width="1000"
+            height="300"
+            rx="14"/>
+
+    </clipPath>
+
+  </defs>
+
+  <g clip-path="url(#banner-clip)">
+
+    <!-- =========================================
+         02. Background
+    ========================================== -->
+
+    <rect width="1000"
+          height="300"
+          fill="url(#background)"/>
+
+    <rect width="1000"
+          height="300"
+          fill="url(#engineering-grid)"/>
+
+    <ellipse cx="500"
+             cy="150"
+             rx="420"
+             ry="145"
+             fill="url(#ambient-glow)"/>
+
+    <!-- =========================================
+         03. Engineering Network
+    ========================================== -->
+
+    <g fill="none"
+       stroke="#34D399"
+       stroke-width="1.2"
+       opacity="0.30">
+
+      <!-- Left Connections -->
+      <path d="M0 65 H95 L145 115 H195"/>
+      <path d="M0 235 H115 L155 195 H215"/>
+
+      <!-- Right Connections -->
+      <path d="M1000 65 H905 L855 115 H805"/>
+      <path d="M1000 235 H885 L845 195 H785"/>
+
+    </g>
+
+    <!-- Network Nodes -->
+    <g fill="#34D399" opacity="0.65">
+
+      <circle cx="195" cy="115" r="3"/>
+      <circle cx="215" cy="195" r="3"/>
+      <circle cx="805" cy="115" r="3"/>
+      <circle cx="785" cy="195" r="3"/>
+
+    </g>
+
+    <!-- =========================================
+         04. Brand Accent
+    ========================================== -->
+
+    <rect x="455"
+          y="40"
+          width="90"
+          height="2"
+          rx="1"
+          fill="#00A86B"/>
+
+    <!-- =========================================
+         05. Professional Title
+    ========================================== -->
+
+    <text x="500"
+          y="77"
+          text-anchor="middle"
+          font-family="'SFMono-Regular', Consolas, monospace"
+          font-size="14"
+          font-weight="500"
+          letter-spacing="6"
+          fill="#34D399">
+
+      SOFTWARE ENGINEER
+
+    </text>
+
+    <!-- =========================================
+         06. Personal Identity
+    ========================================== -->
+
+    <text x="500"
+          y="135"
+          text-anchor="middle"
+          font-family="'Segoe UI', Arial, sans-serif"
+          font-size="46"
+          font-weight="700"
+          fill="#F0F6FC">
+
+      Mina Nasser Enjilizy
+
+    </text>
+
+    <!-- =========================================
+         07. Engineering Specialization
+    ========================================== -->
+
+    <text x="500"
+          y="176"
+          text-anchor="middle"
+          font-family="'SFMono-Regular', Consolas, monospace"
+          font-size="20"
+          font-weight="500"
+          fill="#34D399">
+
+      .NET · Angular · Software Architecture
+
+    </text>
+
+    <!-- =========================================
+         08. Section Divider
+    ========================================== -->
+
+    <line x1="470"
+          y1="199"
+          x2="530"
+          y2="199"
+          stroke="#00A86B"
+          stroke-width="2"
+          stroke-linecap="round"/>
+
+    <!-- =========================================
+         09. Personal Tagline
+    ========================================== -->
+
+    <text x="500"
+          y="230"
+          text-anchor="middle"
+          font-family="'Segoe UI', Arial, sans-serif"
+          font-size="18"
+          font-weight="400"
+          fill="#B1BAC4">
+
+      I turn complex problems into reliable software.
+
+    </text>
+
+    <!-- =========================================
+         10. Engineering Values
+    ========================================== -->
+
+    <text x="500"
+          y="269"
+          text-anchor="middle"
+          font-family="'SFMono-Regular', Consolas, monospace"
+          font-size="11"
+          font-weight="500"
+          letter-spacing="3"
+          fill="#8B949E">
+
+      ARCHITECTURE / SECURITY / SCALABILITY
+
+    </text>
+
+    <!-- =========================================
+         11. Bottom Brand Accent
+    ========================================== -->
+
+    <rect x="350"
+          y="297"
+          width="300"
+          height="3"
+          rx="1"
+          fill="#00A86B"/>
+
+  </g>
+
+</svg>

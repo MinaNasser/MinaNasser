@@ -1,0 +1,172 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1000"
+     height="150"
+     viewBox="0 0 1000 150"
+     role="img"
+     aria-labelledby="title description">
+
+  <title id="title">
+    My Engineering Journey
+  </title>
+
+  <desc id="description">
+    Engineering with purpose. Building for the long term.
+  </desc>
+
+  <!-- =========================================
+       01. Design Definitions
+  ========================================== -->
+
+  <defs>
+
+    <!-- Background Gradient -->
+    <linearGradient id="background"
+                    x1="0%" y1="0%"
+                    x2="100%" y2="100%">
+
+      <stop offset="0%" stop-color="#0D1117"/>
+      <stop offset="55%" stop-color="#101F1C"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+
+    </linearGradient>
+
+    <!-- Engineering Grid -->
+    <pattern id="engineering-grid"
+             width="40"
+             height="40"
+             patternUnits="userSpaceOnUse">
+
+      <path d="M40 0 H0 V40"
+            fill="none"
+            stroke="#34D399"
+            stroke-width="0.5"
+            opacity="0.12"/>
+
+    </pattern>
+
+    <!-- Rounded Container -->
+    <clipPath id="banner-clip">
+
+      <rect width="1000"
+            height="150"
+            rx="14"/>
+
+    </clipPath>
+
+  </defs>
+
+  <g clip-path="url(#banner-clip)">
+
+    <!-- =========================================
+         02. Background
+    ========================================== -->
+
+    <rect width="1000"
+          height="150"
+          fill="url(#background)"/>
+
+    <rect width="1000"
+          height="150"
+          fill="url(#engineering-grid)"/>
+
+    <!-- =========================================
+         03. Brand Accent
+    ========================================== -->
+
+    <rect x="350"
+          y="0"
+          width="300"
+          height="3"
+          rx="1"
+          fill="#00A86B"/>
+
+    <!-- =========================================
+         04. Engineering Network
+    ========================================== -->
+
+    <g fill="none"
+       stroke="#34D399"
+       stroke-width="1.2"
+       opacity="0.30">
+
+      <path d="M0 40 H110 L150 80 H210"/>
+
+      <path d="M1000 40 H890 L850 80 H790"/>
+
+    </g>
+
+    <!-- Network Nodes -->
+    <g fill="#34D399" opacity="0.65">
+
+      <circle cx="210" cy="80" r="3"/>
+
+      <circle cx="790" cy="80" r="3"/>
+
+    </g>
+
+    <!-- =========================================
+         05. Engineering Journey
+    ========================================== -->
+
+    <text x="500"
+          y="36"
+          text-anchor="middle"
+          font-family="'SFMono-Regular', Consolas, monospace"
+          font-size="12"
+          font-weight="500"
+          letter-spacing="4"
+          fill="#34D399">
+
+      MY ENGINEERING JOURNEY
+
+    </text>
+
+    <!-- =========================================
+         06. Engineering Philosophy
+    ========================================== -->
+
+    <text x="500"
+          y="76"
+          text-anchor="middle"
+          font-family="'Segoe UI', Arial, sans-serif"
+          font-size="27"
+          font-weight="600"
+          fill="#F0F6FC">
+
+      Engineering with purpose.
+
+    </text>
+
+    <text x="500"
+          y="103"
+          text-anchor="middle"
+          font-family="'Segoe UI', Arial, sans-serif"
+          font-size="16"
+          font-weight="400"
+          fill="#B1BAC4">
+
+      Building for the long term.
+
+    </text>
+
+    <!-- =========================================
+         07. Engineering Values
+    ========================================== -->
+
+    <text x="500"
+          y="133"
+          text-anchor="middle"
+          font-family="'SFMono-Regular', Consolas, monospace"
+          font-size="10"
+          font-weight="500"
+          letter-spacing="3"
+          fill="#8B949E">
+
+      DESIGN · BUILD · IMPROVE
+
+    </text>
+
+  </g>
+
+</svg>
