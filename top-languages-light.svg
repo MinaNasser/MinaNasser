@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="330" viewBox="0 0 480 330" role="img" aria-labelledby="title description">
+<title id="title">MinaNasser Top Languages</title>
+<desc id="description">Language distribution based on included public repository code bytes. Owned public repositories, excluding forks; 57/58 eligible repositories included, 1 explicitly excluded; GitHub-visible account contributions over 365 days</desc>
+<rect x="0.75" y="0.75" width="478.5" height="328.5" rx="12" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
+<g transform="translate(24 22) scale(1.0)" fill="none" stroke="#059669" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L2 12L8 18M16 6L22 12L16 18M14 3L10 21"/></g>
+<text x="60" y="38" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" text-anchor="start" fill="#047857">Top Languages</text>
+<text x="24" y="60" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#64748B">Included public repository code bytes</text>
+<line x1="24" y1="74" x2="456" y2="74" stroke="#D1D5DB" stroke-width="1"/>
+<rect x="24" y="91" width="432" height="12" rx="6" fill="#E5E7EB" stroke="none" stroke-width="0"/>
+<defs><clipPath id="language-bar"><rect x="24" y="91" width="432" height="12" rx="6"/></clipPath></defs>
+<g clip-path="url(#language-bar)">
+<rect x="24.0" y="91" width="96.26342672113338" height="12" rx="0" fill="#F1E05A" stroke="none" stroke-width="0"/>
+<rect x="120.26342672113338" y="91" width="92.86776739940711" height="12" rx="0" fill="#E34C26" stroke="none" stroke-width="0"/>
+<rect x="213.1311941205405" y="91" width="77.10886732549301" height="12" rx="0" fill="#563D7C" stroke="none" stroke-width="0"/>
+<rect x="290.2400614460335" y="91" width="76.78361158531293" height="12" rx="0" fill="#178600" stroke="none" stroke-width="0"/>
+<rect x="367.02367303134645" y="91" width="37.930644894008225" height="12" rx="0" fill="#3178C6" stroke="none" stroke-width="0"/>
+<rect x="404.95431792535464" y="91" width="51.045682074645356" height="12" rx="0" fill="#8B949E" stroke="none" stroke-width="0"/>
+</g>
+<circle cx="30.0" cy="132" r="5" fill="#F1E05A"/>
+<text x="42.0" y="136" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" text-anchor="start" fill="#0F172A">JavaScript</text>
+<text x="228.0" y="136" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="end" fill="#64748B">22.3%</text>
+<circle cx="246.0" cy="132" r="5" fill="#E34C26"/>
+<text x="258.0" y="136" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" text-anchor="start" fill="#0F172A">HTML</text>
+<text x="444.0" y="136" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="end" fill="#64748B">21.5%</text>
+<circle cx="30.0" cy="166" r="5" fill="#563D7C"/>
+<text x="42.0" y="170" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" text-anchor="start" fill="#0F172A">CSS</text>
+<text x="228.0" y="170" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="end" fill="#64748B">17.8%</text>
+<circle cx="246.0" cy="166" r="5" fill="#178600"/>
+<text x="258.0" y="170" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" text-anchor="start" fill="#0F172A">C#</text>
+<text x="444.0" y="170" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="end" fill="#64748B">17.8%</text>
+<circle cx="30.0" cy="200" r="5" fill="#3178C6"/>
+<text x="42.0" y="204" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" text-anchor="start" fill="#0F172A">TypeScript</text>
+<text x="228.0" y="204" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="end" fill="#64748B">8.8%</text>
+<circle cx="246.0" cy="200" r="5" fill="#8B949E"/>
+<text x="258.0" y="204" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" text-anchor="start" fill="#0F172A">Other</text>
+<text x="444.0" y="204" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="end" fill="#64748B">11.8%</text>
+<text x="24" y="264" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start" fill="#64748B">Language share is not a proficiency score.</text>
+<text x="24" y="283" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start" fill="#64748B">57/58 eligible repos included | 1 excluded</text>
+<line x1="24" y1="295" x2="456" y2="295" stroke="#D1D5DB" stroke-width="1"/>
+<text x="24" y="315" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="start" fill="#64748B">MY ENGINEERING JOURNEY</text>
+<text x="456" y="315" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="end" fill="#64748B">Updated 2026-12-12</text>
+</svg>
