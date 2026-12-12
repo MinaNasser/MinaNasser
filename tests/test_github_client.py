@@ -3,7 +3,7 @@ GitHub API Client — Automated Regression Tests.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
-Version: 1.0.2
+Version: 1.1.0
 
 Responsibilities:
 - REST API testing
@@ -35,7 +35,7 @@ import unittest
 
 from contextlib import redirect_stdout
 from dataclasses import replace
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from email.message import Message
 from email.utils import format_datetime
 from pathlib import Path
@@ -80,7 +80,7 @@ from statistics_engine.github_client import (
 
 from statistics_engine.generator import StatisticsGenerator
 
-from statistics_engine.models import GitHubUser, RepositoryStatistics
+from statistics_engine.models import GitHubUser, RepositoryStatistics, ContributionQueryWindow
 from statistics_engine.analytics import StatisticsAnalytics
 
 
@@ -2932,7 +2932,105 @@ class RepositoryCoverageTests(GitHubClientTestCase):
 
 
 # =========================================================
-# 26. Test Execution
+# 26. Historical Contribution Tests
+# =========================================================
+
+class HistoricalContributionTests(GitHubClientTestCase):
+    @staticmethod
+    def collection(window, count=2):
+        days = []
+        for index in range(window.total_days):
+            day = window.start_date + timedelta(days=index)
+            days.append({"date": day.isoformat(), "weekday": (day.weekday()+1)%7,
+                         "contributionCount": count, "contributionLevel": "FIRST_QUARTILE" if count else "NONE"})
+        return {"totalCommitContributions": window.total_days * count,
+                "totalPullRequestContributions": 1, "totalIssueContributions": 2,
+                "totalPullRequestReviewContributions": 3,
+                "totalRepositoriesWithContributedCommits": 4,
+                "contributionCalendar": {"totalContributions": window.total_days * count,
+                                         "weeks": [{"contributionDays": days}]}}
+
+    def user(self):
+        return GitHubUser(TEST_USERNAME, "Test User", "", "", created_at="2020-01-01T10:00:00Z")
+
+    def test_windows_cover_leap_year_without_overlap(self):
+        start, end = date(2020,1,1), date(2021,1,1)
+        windows = self.client.build_contribution_windows(start, end)
+        self.assertEqual([w.total_days for w in windows], [365, 2])
+        self.assertEqual(windows[0].start_date, start)
+        self.assertEqual(windows[-1].end_date, end)
+        self.assertEqual(windows[0].end_date + timedelta(days=1), windows[1].start_date)
+
+    def test_single_day_window(self):
+        day = date(2020,2,29)
+        self.assertEqual(self.client.build_contribution_windows(day, day), (ContributionQueryWindow(day, day),))
+
+    def test_reversed_period_rejected(self):
+        with self.assertRaises(ValueError):
+            self.client.build_contribution_windows(date(2020,2,1), date(2020,1,1))
+
+    def test_history_aggregates_all_windows(self):
+        with patch.object(self.client, "get_contribution_window", side_effect=lambda window, **kwargs: self.collection(window)) as fetch:
+            history = self.client.get_contribution_history(self.user(), end_date=date(2021,1,1))
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual(history.start_date, date(2020,1,1))
+        self.assertEqual(history.end_date, date(2021,1,1))
+        self.assertEqual(history.total_days, 367)
+        self.assertEqual(history.total_contributions, 734)
+        self.assertEqual(history.total_commits, 734)
+        self.assertEqual((history.total_pull_requests, history.total_issues, history.total_reviews), (2,4,6))
+        self.assertIsNone(history.contributed_repositories)
+        self.assertTrue(history.coverage.is_complete)
+        self.assertEqual(len({d.contribution_date for d in history.days}), 367)
+
+    def test_missing_duplicate_and_invalid_days_rejected(self):
+        window = ContributionQueryWindow(date(2020,2,28), date(2020,3,1))
+        for defect in ("missing", "duplicate", "negative", "boolean", "weekday", "level", "total"):
+            with self.subTest(defect=defect):
+                payload = self.collection(window)
+                calendar = payload["contributionCalendar"]
+                days = calendar["weeks"][0]["contributionDays"]
+                if defect == "missing": days.pop()
+                elif defect == "duplicate": days.append(days[0].copy())
+                elif defect == "negative": days[0]["contributionCount"] = -1
+                elif defect == "boolean": days[0]["contributionCount"] = True
+                elif defect == "weekday": days[0]["weekday"] = 9
+                elif defect == "level": days[0]["contributionLevel"] = "INVALID"
+                elif defect == "total": calendar["totalContributions"] += 1
+                with self.assertRaises(GitHubResponseError):
+                    self.client._parse_contribution_window(window, payload)
+
+    def test_window_failure_aborts_history(self):
+        with patch.object(self.client, "get_contribution_window", side_effect=[self.collection(ContributionQueryWindow(date(2020,1,1), date(2020,12,30))), GitHubResponseError("Failed window")]) as fetch:
+            with self.assertRaises(GitHubResponseError):
+                self.client.get_contribution_history(self.user(), end_date=date(2021,1,1))
+        self.assertEqual(fetch.call_count, 2)
+
+    def test_history_requires_authentication(self):
+        client = GitHubClient(replace(self.settings, token=""))
+        with self.assertRaises(GitHubAuthenticationError):
+            client.get_contribution_history(self.user())
+        self.mock_urlopen.assert_not_called()
+
+    def test_graphql_window_uses_utc_boundaries(self):
+        window = ContributionQueryWindow(date(2020,2,29), date(2020,2,29))
+        payload = self.collection(window)
+        self.mock_urlopen.return_value = create_json_response({"data": {"user": {"login": TEST_USERNAME, "contributionsCollection": payload}}})
+        self.assertEqual(self.client.get_contribution_window(window, as_of=datetime(2020,3,1,tzinfo=timezone.utc)), payload)
+        variables = json.loads(self.mock_urlopen.call_args.args[0].data)["variables"]
+        self.assertEqual(datetime.fromisoformat(variables["from"]), datetime(2020,2,29,tzinfo=timezone.utc))
+        self.assertEqual(datetime.fromisoformat(variables["to"]), datetime(2020,2,29,23,59,59,tzinfo=timezone.utc))
+
+    def test_incomplete_history_prevents_publishing(self):
+        generator = StatisticsGenerator(self.settings)
+        with patch.object(generator, "fetch_snapshot", side_effect=GitHubResponseError("Incomplete history")), patch.object(generator, "publish_assets") as publish:
+            with self.assertRaises(GitHubResponseError):
+                generator.generate()
+        publish.assert_not_called()
+
+
+# =========================================================
+# 27. Test Execution
 # =========================================================
 
 if __name__ == "__main__":

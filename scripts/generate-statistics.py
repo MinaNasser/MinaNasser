@@ -3,7 +3,7 @@ GitHub Statistics Engine CLI.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
-Version: 1.0.2
+Version: 1.1.0
 
 Responsibilities:
 - Command-line interface
@@ -12,6 +12,7 @@ Responsibilities:
 - GitHub connection verification
 - Statistics generation
 - Repository coverage reporting
+- Historical contribution configuration and coverage reporting
 - Execution reporting
 - Structured repository block diagnostics
 - Exception handling
@@ -54,6 +55,7 @@ from statistics_engine.github_client import (
 
 from statistics_engine.models import (
     RepositoryCoverage,
+    StatisticsSnapshot,
 )
 
 from statistics_engine.generator import (
@@ -429,6 +431,13 @@ def print_configuration(
         f"{settings.secondary_rate_limit_delay}s"
     )
 
+    print(f"Contribution Mode : {settings.contribution_mode}")
+    print(
+        "Contribution Start: "
+        + (settings.contribution_start_date or "Account creation (dynamic)")
+    )
+    print(f"Query Window Days : {settings.contribution_query_max_days}")
+
     print(
         f"Calendar Days    : {settings.contribution_days}"
     )
@@ -513,6 +522,11 @@ def check_rest_connection(
     print(
         f"Account Created     : {user.created_at}"
     )
+
+    resolved_start = client.settings.resolve_contribution_start_date(
+        user.created_at
+    )
+    print(f"Historical Start    : {resolved_start.isoformat()}")
 
     print("-" * 70, flush=True)
 
@@ -787,6 +801,7 @@ def run_connection_check(
     print(
         "Language API Access  : NOT EVALUATED"
     )
+    print("Historical Coverage : NOT EVALUATED")
 
     print("=" * 70, flush=True)
 
@@ -1016,6 +1031,51 @@ def print_repository_coverage(
 # 14. Generation Result Reporting
 # =========================================================
 
+def print_contribution_history(snapshot: StatisticsSnapshot) -> None:
+    """Report historical metrics separately from the recent display calendar."""
+    print("-" * 70)
+    print("HISTORICAL CONTRIBUTION COVERAGE")
+    print("-" * 70)
+    history = snapshot.contribution_history
+    print(f"Account Created          : {snapshot.user.created_at}")
+    if history is None:
+        log("Historical contribution metadata is unavailable.", "WARNING")
+        print("-" * 70, flush=True)
+        return
+
+    coverage = history.coverage
+    print(f"Historical Start         : {history.start_date.isoformat()}")
+    print(f"Historical End           : {history.end_date.isoformat()}")
+    print(f"Historical Days          : {history.total_days:,}")
+    print(f"Covered Days             : {coverage.covered_days:,}")
+    print(f"Query Windows            : {coverage.total_windows:,}")
+    print(f"Historical Coverage      : {coverage.coverage_percentage:.2f}%")
+    print(f"Complete History         : {'YES' if coverage.is_complete else 'NO'}")
+    print(f"Total Contributions      : {history.total_contributions:,}")
+    print(f"Total Commits            : {history.total_commits:,}")
+    print(f"Total Pull Requests      : {history.total_pull_requests:,}")
+    print(f"Total Issues             : {history.total_issues:,}")
+    print(f"Total Reviews            : {history.total_reviews:,}")
+    print(f"Active Days              : {history.active_days:,}")
+    repositories = history.contributed_repositories
+    print("Contributed Repositories : " + (
+        f"{repositories:,}" if repositories is not None else "N/A (not deduplicated)"
+    ))
+    if snapshot.streak is not None:
+        print(f"Current Streak           : {snapshot.streak.current_streak:,} days")
+        print(f"Longest Streak           : {snapshot.streak.longest_streak:,} days")
+    print("Coverage refers to retrieved dates, not hidden or inaccessible activity.")
+    print("-" * 70)
+    if snapshot.calendar is not None:
+        calendar = snapshot.calendar
+        print("RECENT ACTIVITY DISPLAY")
+        print(f"Display Start            : {calendar.start_date.isoformat()}")
+        print(f"Display End              : {calendar.end_date.isoformat()}")
+        print(f"Display Days             : {calendar.total_days:,}")
+        print(f"Display Contributions    : {calendar.total_contributions:,}")
+    print("-" * 70, flush=True)
+
+
 def print_generation_result(
     result: GenerationResult,
     settings: Settings | None = None,
@@ -1065,6 +1125,8 @@ def print_generation_result(
 
         settings=settings,
     )
+
+    print_contribution_history(snapshot)
 
     # -----------------------------------------------------
     # Statistics Scope
@@ -1433,6 +1495,11 @@ def main(
     # -----------------------------------------------------
     # File System Errors
     # -----------------------------------------------------
+
+    except ValueError as error:
+
+        log_error(sanitize_diagnostic(error, settings), "VALIDATION ERROR")
+        return ExitCode.RESPONSE_ERROR
 
     except OSError:
 

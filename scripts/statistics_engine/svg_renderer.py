@@ -3,7 +3,7 @@ Statistics SVG Rendering Engine.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
-Version: 1.0.2
+Version: 1.1.0
 
 Responsibilities:
 - GitHub statistics cards
@@ -510,7 +510,13 @@ class SVGRenderer:
 
         content = self.header(
             title="GitHub Statistics",
-            subtitle="Included public repos / account contributions",
+            subtitle=(
+                f"Account contributions: {snapshot.contribution_start_date} to "
+                f"{snapshot.contribution_end_date}"
+                if snapshot.contribution_start_date is not None
+                and snapshot.contribution_end_date is not None
+                else "Included public repos / account contributions"
+            ),
             icon_name="activity",
             width=width,
         )
@@ -768,7 +774,7 @@ class SVGRenderer:
             description=(
                 "Language distribution based on "
                 "included public repository code bytes. "
-                + snapshot.data_scope
+                + snapshot.repository_coverage_summary
             ),
             content=content,
         )
@@ -846,12 +852,14 @@ class SVGRenderer:
         height = STREAK_HEIGHT
 
         streak = snapshot.streak
-        calendar = snapshot.calendar
+        history = snapshot.contribution_history
+        start = snapshot.contribution_start_date
+        end = snapshot.contribution_end_date
 
         subtitle = (
-            f"Contribution window: "
-            f"{calendar.start_date} to {calendar.end_date}"
-            if calendar is not None
+            f"{'Historical period' if history is not None else 'Contribution window'}: "
+            f"{start} to {end}"
+            if start is not None and end is not None
             else "Contribution data unavailable"
         )
 
@@ -872,7 +880,7 @@ class SVGRenderer:
 
                 "Total Contributions",
 
-                "Within displayed period",
+                "Across historical period" if history is not None else "Within displayed period",
             ),
 
             (
@@ -940,8 +948,10 @@ class SVGRenderer:
             height=height,
             title=f"{snapshot.user.username} Contribution Streak",
             description=(
-                "Current and longest contribution streaks "
-                "within the displayed date range."
+                "Current and longest GitHub-visible contribution streaks "
+                f"within {start} to {end}."
+                if start is not None and end is not None
+                else "Contribution data unavailable."
             ),
             content=content,
         )
@@ -964,6 +974,7 @@ class SVGRenderer:
 
             f"{calendar.total_contributions:,} contributions "
             f"across {calendar.active_days} active days"
+            f" | {calendar.start_date} to {calendar.end_date}"
 
             if calendar is not None
 
@@ -1146,8 +1157,10 @@ class SVGRenderer:
             height=height,
             title=f"{snapshot.user.username} Contribution Activity",
             description=(
-                "Daily contribution activity within "
-                "the displayed contribution period."
+                f"Daily contribution activity from {calendar.start_date} "
+                f"to {calendar.end_date}; recent display period only."
+                if calendar is not None
+                else "Contribution calendar unavailable."
             ),
             content=content,
         )

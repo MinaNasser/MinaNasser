@@ -3,7 +3,7 @@ Statistics Engine Configuration.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
-Version: 1.0.2
+Version: 1.1.0
 
 Responsibilities:
 - Project paths
@@ -13,6 +13,11 @@ Responsibilities:
 - Request throttling
 - Retry and rate limit policies
 - Statistics preferences
+- Historical contribution configuration
+- Account creation date resolution
+- Custom contribution start date support
+- Contribution query window configuration
+- Contribution calendar display configuration
 - Repository exclusion policy
 - Repository access configuration
 - Output file configuration
@@ -27,6 +32,7 @@ import re
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
 from pathlib import Path
 from types import MappingProxyType
 
@@ -54,7 +60,7 @@ GITHUB_GRAPHQL_URL = "https://api.github.com/graphql"
 
 GITHUB_API_VERSION = "2022-11-28"
 
-USER_AGENT = "My-Engineering-Journey-Statistics/1.0.2"
+USER_AGENT = "My-Engineering-Journey-Statistics/1.1.0"
 
 
 # =========================================================
@@ -89,9 +95,85 @@ RATE_LIMIT_RESET_BUFFER = 2.0
 # 05. Statistics Preferences
 # =========================================================
 
+# ---------------------------------------------------------
+# Historical Contribution Modes
+# ---------------------------------------------------------
+
+CONTRIBUTION_MODE_ACCOUNT_CREATION = "account_creation"
+
+CONTRIBUTION_MODE_CUSTOM_DATE = "custom_date"
+
+SUPPORTED_CONTRIBUTION_MODES = (
+    CONTRIBUTION_MODE_ACCOUNT_CREATION,
+    CONTRIBUTION_MODE_CUSTOM_DATE,
+)
+
+
+# ---------------------------------------------------------
+# Historical Contribution Configuration
+# ---------------------------------------------------------
+#
+# Supported modes:
+#
+# account_creation:
+#     Retrieve contribution history from the actual
+#     GitHub account creation date.
+#
+# custom_date:
+#     Retrieve contribution history from an explicitly
+#     configured date using YYYY-MM-DD format.
+#
+# Default:
+#     Account creation date is resolved dynamically
+#     through the GitHub REST API.
+#
+# =========================================================
+
+CONTRIBUTION_MODE = CONTRIBUTION_MODE_ACCOUNT_CREATION
+
+CONTRIBUTION_START_DATE: str | None = None
+
+
+# ---------------------------------------------------------
+# Historical Contribution Query Configuration
+# ---------------------------------------------------------
+#
+# Historical contribution retrieval is divided into
+# multiple non-overlapping GraphQL query windows.
+#
+# This setting limits the duration of each individual
+# query, not the complete contribution history.
+#
+# =========================================================
+
+CONTRIBUTION_QUERY_MAX_DAYS = 365
+
+
+# ---------------------------------------------------------
+# Contribution Calendar Display Configuration
+# ---------------------------------------------------------
+#
+# Controls the number of days displayed in the
+# contribution activity heatmap.
+#
+# This setting does not limit historical contribution
+# totals or historical streak calculations.
+#
+# =========================================================
+
 CONTRIBUTION_DAYS = 365
 
+
+# ---------------------------------------------------------
+# Language Statistics
+# ---------------------------------------------------------
+
 MAX_LANGUAGES = 6
+
+
+# ---------------------------------------------------------
+# Repository Filtering
+# ---------------------------------------------------------
 
 EXCLUDE_FORKS = True
 
@@ -149,6 +231,15 @@ EXCLUDED_REPOSITORIES: Mapping[str, str] = (
 
 REPOSITORY_FULL_NAME_PATTERN = re.compile(
     r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"
+)
+
+
+# ---------------------------------------------------------
+# Contribution Date Validation
+# ---------------------------------------------------------
+
+CONTRIBUTION_DATE_PATTERN = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
 )
 
 
@@ -274,6 +365,20 @@ class Settings:
     excluded_repositories: Mapping[str, str] = field(
         default_factory=lambda: EXCLUDED_REPOSITORIES,
         hash=False,
+    )
+
+    # -----------------------------------------------------
+    # Historical Contribution Configuration
+    # -----------------------------------------------------
+
+    contribution_mode: str = CONTRIBUTION_MODE
+
+    contribution_start_date: str | None = (
+        CONTRIBUTION_START_DATE
+    )
+
+    contribution_query_max_days: int = (
+        CONTRIBUTION_QUERY_MAX_DAYS
     )
 
     # -----------------------------------------------------
@@ -436,7 +541,225 @@ class Settings:
         return self.excluded_repository_count > 0
 
     # =====================================================
-    # 13. Settings Validation
+    # 13. Historical Contribution Mode
+    # =====================================================
+
+    @property
+    def uses_account_creation_date(self) -> bool:
+        """
+        Return whether historical contribution retrieval
+        starts from the actual GitHub account creation date.
+        """
+
+        return (
+            self.contribution_mode
+            == CONTRIBUTION_MODE_ACCOUNT_CREATION
+        )
+
+    @property
+    def uses_custom_contribution_date(self) -> bool:
+        """
+        Return whether historical contribution retrieval
+        starts from an explicitly configured date.
+        """
+
+        return (
+            self.contribution_mode
+            == CONTRIBUTION_MODE_CUSTOM_DATE
+        )
+
+    @property
+    def custom_contribution_start_date(self) -> date | None:
+        """
+        Return the parsed custom contribution start date.
+
+        Returns None when no custom date is configured.
+        """
+
+        if self.contribution_start_date is None:
+
+            return None
+
+        return self._parse_custom_contribution_date(
+            self.contribution_start_date
+        )
+
+    # =====================================================
+    # 14. Contribution Date Helpers
+    # =====================================================
+
+    @staticmethod
+    def _parse_custom_contribution_date(
+        value: str,
+    ) -> date:
+        """
+        Parse a custom contribution start date.
+
+        Expected format:
+            YYYY-MM-DD
+        """
+
+        if (
+            not isinstance(value, str)
+            or not CONTRIBUTION_DATE_PATTERN.fullmatch(value)
+        ):
+
+            raise ValueError(
+                "Contribution start date must use "
+                "YYYY-MM-DD format."
+            )
+
+        try:
+
+            return date.fromisoformat(value)
+
+        except ValueError:
+
+            raise ValueError(
+                "Invalid contribution start date."
+            ) from None
+
+    @staticmethod
+    def parse_account_creation_date(
+        account_created_at: str,
+    ) -> date:
+        """
+        Parse the GitHub account creation timestamp.
+
+        GitHub REST API returns an ISO 8601 timestamp
+        containing timezone information.
+
+        Example:
+            2019-04-17T10:30:00Z
+
+        The returned date is normalized to UTC.
+        """
+
+        if (
+            not isinstance(account_created_at, str)
+            or not account_created_at.strip()
+        ):
+
+            raise ValueError(
+                "GitHub account creation timestamp "
+                "is required."
+            )
+
+        try:
+
+            created_at = datetime.fromisoformat(
+                account_created_at.replace(
+                    "Z",
+                    "+00:00",
+                )
+            )
+
+        except ValueError:
+
+            raise ValueError(
+                "Invalid GitHub account creation timestamp."
+            ) from None
+
+        if (
+            created_at.tzinfo is None
+            or created_at.utcoffset() is None
+        ):
+
+            raise ValueError(
+                "GitHub account creation timestamp must "
+                "include timezone information."
+            )
+
+        return created_at.astimezone(
+            timezone.utc
+        ).date()
+
+    # =====================================================
+    # 15. Historical Contribution Start Date Resolution
+    # =====================================================
+
+    def resolve_contribution_start_date(
+        self,
+        account_created_at: str,
+    ) -> date:
+        """
+        Resolve the effective historical contribution
+        start date.
+
+        Account creation mode:
+            Use the actual GitHub account creation date.
+
+        Custom date mode:
+            Use the explicitly configured start date.
+
+        Validation:
+        - Account creation must be a valid UTC date.
+        - Account creation cannot be in the future.
+        - Custom start date cannot precede account creation.
+        - Custom start date cannot be in the future.
+
+        No account creation date is hardcoded.
+        """
+
+        self._validate_contribution_settings()
+
+        account_start = (
+            self.parse_account_creation_date(
+                account_created_at
+            )
+        )
+
+        today = datetime.now(
+            timezone.utc
+        ).date()
+
+        if account_start > today:
+
+            raise ValueError(
+                "GitHub account creation date cannot "
+                "be in the future."
+            )
+
+        # -------------------------------------------------
+        # Account Creation Mode
+        # -------------------------------------------------
+
+        if self.uses_account_creation_date:
+
+            return account_start
+
+        # -------------------------------------------------
+        # Custom Date Mode
+        # -------------------------------------------------
+
+        custom_start = (
+            self.custom_contribution_start_date
+        )
+
+        if custom_start is None:
+
+            raise ValueError(
+                "Custom contribution start date is required."
+            )
+
+        if custom_start < account_start:
+
+            raise ValueError(
+                "Contribution start date cannot precede "
+                "GitHub account creation."
+            )
+
+        if custom_start > today:
+
+            raise ValueError(
+                "Contribution start date cannot "
+                "be in the future."
+            )
+
+        return custom_start
+
+    # =====================================================
+    # 16. Settings Validation
     # =====================================================
 
     def validate(self) -> None:
@@ -455,7 +778,7 @@ class Settings:
         self._validate_rendering_settings()
 
     # =====================================================
-    # 14. Account Validation
+    # 17. Account Validation
     # =====================================================
 
     def _validate_account(self) -> None:
@@ -467,7 +790,7 @@ class Settings:
             )
 
     # =====================================================
-    # 15. API Settings Validation
+    # 18. API Settings Validation
     # =====================================================
 
     def _validate_api_settings(self) -> None:
@@ -499,7 +822,7 @@ class Settings:
             )
 
     # =====================================================
-    # 16. Retry Settings Validation
+    # 19. Retry Settings Validation
     # =====================================================
 
     def _validate_retry_settings(self) -> None:
@@ -574,26 +897,145 @@ class Settings:
             )
 
     # =====================================================
-    # 17. Statistics Settings Validation
+    # 20. Statistics Settings Validation
     # =====================================================
 
     def _validate_statistics_settings(self) -> None:
 
-        if not 1 <= self.contribution_days <= 365:
+        self._validate_contribution_settings()
+
+        if (
+            not isinstance(self.max_languages, int)
+            or isinstance(self.max_languages, bool)
+            or self.max_languages <= 0
+        ):
 
             raise ValueError(
-                "Contribution days must be "
-                "between 1 and 365."
-            )
-
-        if self.max_languages <= 0:
-
-            raise ValueError(
-                "Maximum languages must be positive."
+                "Maximum languages must be "
+                "a positive integer."
             )
 
     # =====================================================
-    # 18. Repository Exclusion Settings Validation
+    # 21. Historical Contribution Settings Validation
+    # =====================================================
+
+    def _validate_contribution_settings(self) -> None:
+        """
+        Validate historical contribution configuration.
+
+        Validation rules:
+        - Contribution mode must be supported.
+        - GraphQL query windows must contain 1 to 365 days.
+        - Display calendar must contain 1 to 365 days.
+        - Account creation mode must not define a custom date.
+        - Custom date mode requires a valid start date.
+        - Custom start date cannot be in the future.
+        """
+
+        # -------------------------------------------------
+        # Contribution Mode
+        # -------------------------------------------------
+
+        if (
+            not isinstance(self.contribution_mode, str)
+            or self.contribution_mode
+            not in SUPPORTED_CONTRIBUTION_MODES
+        ):
+
+            raise ValueError(
+                "Unsupported contribution mode."
+            )
+
+        # -------------------------------------------------
+        # GraphQL Query Window
+        # -------------------------------------------------
+
+        if (
+            not isinstance(
+                self.contribution_query_max_days,
+                int,
+            )
+            or isinstance(
+                self.contribution_query_max_days,
+                bool,
+            )
+            or not (
+                1 <= self.contribution_query_max_days <= 365
+            )
+        ):
+
+            raise ValueError(
+                "Contribution query window must be "
+                "between 1 and 365 days."
+            )
+
+        # -------------------------------------------------
+        # Contribution Calendar Display Window
+        # -------------------------------------------------
+
+        if (
+            not isinstance(self.contribution_days, int)
+            or isinstance(self.contribution_days, bool)
+            or not 1 <= self.contribution_days <= 365
+        ):
+
+            raise ValueError(
+                "Contribution calendar days must be "
+                "between 1 and 365."
+            )
+
+        # -------------------------------------------------
+        # Account Creation Mode
+        # -------------------------------------------------
+
+        if self.uses_account_creation_date:
+
+            if self.contribution_start_date is not None:
+
+                raise ValueError(
+                    "A custom contribution start date "
+                    "must not be configured when using "
+                    "account creation mode."
+                )
+
+            return
+
+        # -------------------------------------------------
+        # Custom Date Mode
+        # -------------------------------------------------
+
+        if (
+            not isinstance(
+                self.contribution_start_date,
+                str,
+            )
+            or not self.contribution_start_date.strip()
+        ):
+
+            raise ValueError(
+                "Custom contribution mode requires "
+                "a start date."
+            )
+
+        start_date = (
+            self._parse_custom_contribution_date(
+                self.contribution_start_date
+            )
+        )
+
+        today = datetime.now(
+            timezone.utc
+        ).date()
+
+        if start_date > today:
+
+            raise ValueError(
+                "Contribution start date cannot "
+                "be in the future."
+            )
+
+    # =====================================================
+    # 22. Repository Exclusion Settings Validation
     # =====================================================
 
     def _validate_repository_exclusion_settings(
@@ -742,7 +1184,7 @@ class Settings:
             )
 
     # =====================================================
-    # 19. Rendering Settings Validation
+    # 23. Rendering Settings Validation
     # =====================================================
 
     def _validate_rendering_settings(self) -> None:
@@ -768,7 +1210,7 @@ class Settings:
                 )
 
     # =====================================================
-    # 20. Directory Management
+    # 24. Directory Management
     # =====================================================
 
     def ensure_directories(self) -> None:
@@ -781,7 +1223,7 @@ class Settings:
 
 
 # =========================================================
-# 21. Settings Factory
+# 25. Settings Factory
 # =========================================================
 
 def get_settings() -> Settings:

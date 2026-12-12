@@ -3,7 +3,7 @@ Statistics Analytics Engine.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
-Version: 1.0.2
+Version: 1.1.0
 
 Responsibilities:
 - Repository eligibility filtering
@@ -12,6 +12,8 @@ Responsibilities:
 - Repository aggregation
 - Language distribution
 - Contribution calendar normalization
+- Historical contribution aggregation
+- Recent activity calendar projection
 - Current streak calculation
 - Longest streak calculation
 - Statistics scope transparency
@@ -34,6 +36,7 @@ from .models import (
     LanguageStatistics,
     ContributionDay,
     ContributionCalendar,
+    ContributionHistory,
     StreakStatistics,
     GitHubStatistics,
     StatisticsSnapshot,
@@ -734,7 +737,7 @@ class StatisticsAnalytics:
 
     def calculate_streak(
         self,
-        calendar: ContributionCalendar | None,
+        calendar: ContributionCalendar | ContributionHistory | None,
     ) -> StreakStatistics | None:
 
         if calendar is None:
@@ -894,6 +897,7 @@ class StatisticsAnalytics:
         ],
         contributions: dict[str, Any] | None = None,
         calendar: ContributionCalendar | None = None,
+        contribution_history: ContributionHistory | None = None,
     ) -> GitHubStatistics:
         """
         Aggregate repository-based and contribution-based
@@ -947,6 +951,21 @@ class StatisticsAnalytics:
         contributed_repositories = None
 
         total_contributions = None
+
+        if contribution_history is not None:
+            if contributions is not None:
+                raise ValueError("Cannot combine historical and legacy contributions.")
+            return GitHubStatistics(
+                total_stars=total_stars,
+                total_forks=total_forks,
+                total_repositories=len(repositories),
+                total_commits=contribution_history.total_commits,
+                total_pull_requests=contribution_history.total_pull_requests,
+                total_issues=contribution_history.total_issues,
+                total_reviews=contribution_history.total_reviews,
+                contributed_repositories=contribution_history.contributed_repositories,
+                total_contributions=contribution_history.total_contributions,
+            )
 
         if contributions is not None:
 
@@ -1028,6 +1047,7 @@ class StatisticsAnalytics:
         self,
         coverage: RepositoryCoverage,
         contributions_available: bool,
+        contribution_history: ContributionHistory | None = None,
     ) -> str:
         """
         Build a transparent description of the statistics
@@ -1088,7 +1108,16 @@ class StatisticsAnalytics:
         # Contribution Scope
         # -------------------------------------------------
 
-        if contributions_available:
+        if contribution_history is not None:
+            scope_parts.append(
+                "GitHub-visible account contributions from "
+                f"{contribution_history.start_date.isoformat()} to "
+                f"{contribution_history.end_date.isoformat()}"
+            )
+            scope_parts.append(
+                f"Activity heatmap: last {min(self.settings.contribution_days, contribution_history.total_days)} days"
+            )
+        elif contributions_available:
 
             scope_parts.append(
 
@@ -1118,6 +1147,7 @@ class StatisticsAnalytics:
         contributions: dict[str, Any] | None = None,
         end_date: date | None = None,
         repository_coverage: RepositoryCoverage | None = None,
+        contribution_history: ContributionHistory | None = None,
     ) -> StatisticsSnapshot:
         """
         Create a complete statistics snapshot.
@@ -1182,20 +1212,27 @@ class StatisticsAnalytics:
         # Contribution Calendar
         # -------------------------------------------------
 
-        calendar = self.calculate_calendar(
-
-            contributions,
-
-            end_date=end_date,
-        )
-
-        # -------------------------------------------------
-        # Contribution Streak
-        # -------------------------------------------------
-
-        streak = self.calculate_streak(
-            calendar
-        )
+        if contribution_history is not None:
+            if not isinstance(contribution_history, ContributionHistory):
+                raise ValueError("Invalid historical contribution data.")
+            if contributions is not None:
+                raise ValueError("Cannot combine historical and legacy contributions.")
+            expected_start = self.settings.resolve_contribution_start_date(user.created_at)
+            if contribution_history.start_date != expected_start:
+                raise ValueError("Historical contribution start does not match configured scope.")
+            expected_end = end_date or datetime.now(timezone.utc).date()
+            if contribution_history.end_date != expected_end:
+                raise ValueError("Historical contribution end does not match requested date.")
+            if expected_end > datetime.now(timezone.utc).date():
+                raise ValueError("Historical contribution end cannot be in the future.")
+            calendar = contribution_history.create_display_calendar(
+                self.settings.contribution_days
+            )
+            streak = self.calculate_streak(contribution_history)
+        else:
+            # Preserve the legacy single-window interface for existing callers.
+            calendar = self.calculate_calendar(contributions, end_date=end_date)
+            streak = self.calculate_streak(calendar)
 
         # -------------------------------------------------
         # Aggregated GitHub Statistics
@@ -1208,6 +1245,7 @@ class StatisticsAnalytics:
             contributions=contributions,
 
             calendar=calendar,
+            contribution_history=contribution_history,
         )
 
         # -------------------------------------------------
@@ -1233,8 +1271,9 @@ class StatisticsAnalytics:
             coverage=coverage,
 
             contributions_available=(
-                contributions is not None
+                contributions is not None or contribution_history is not None
             ),
+            contribution_history=contribution_history,
         )
 
         # -------------------------------------------------
@@ -1256,4 +1295,5 @@ class StatisticsAnalytics:
             data_scope=data_scope,
 
             repository_coverage=coverage,
+            contribution_history=contribution_history,
         )

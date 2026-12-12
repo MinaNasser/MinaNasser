@@ -579,19 +579,26 @@ I maintain technical notes and learning resources to document engineering concep
 
      Project: My Engineering Journey
      Provider: Custom GitHub Statistics Engine
-     Version: 1.0.2
+     Version: 1.1.0
      Publish Branch: statistics
 
      Features:
      - Automated daily generation
      - Native dark and light themes
      - Repository coverage reporting
-     - Account-wide contribution statistics
+     - Historical contribution statistics from account creation
+     - Historical current and longest streak calculation
+     - Historical date coverage validation
+     - Independent 365-day activity heatmap
      - Self-hosted SVG assets
      - Independent statistics publishing
      ========================================================= -->
 
 ## GitHub Statistics
+
+Contribution totals and streaks cover my GitHub-visible activity from account creation to the latest generation date. The activity heatmap displays up to the most recent 365 days.
+
+Repository statistics and language distribution reflect the current included public repositories, with explicit exclusions and coverage reporting.
 
 <div align="center">
 
@@ -608,7 +615,7 @@ I maintain technical notes and learning resources to document engineering concep
     />
     <img
       src="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/github-stats-light.svg"
-      alt="GitHub Statistics"
+      alt="GitHub Statistics and Historical Contribution Totals"
       width="49%"
     />
   </picture>
@@ -631,7 +638,7 @@ I maintain technical notes and learning resources to document engineering concep
   <br/>
   <br/>
 
-  <!-- Contribution Streak -->
+  <!-- Historical Contribution Streak -->
 
   <picture>
     <source
@@ -644,7 +651,7 @@ I maintain technical notes and learning resources to document engineering concep
     />
     <img
       src="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/streak-light.svg"
-      alt="GitHub Contribution Streak"
+      alt="Historical GitHub Contribution Streak"
       width="100%"
     />
   </picture>
@@ -652,7 +659,7 @@ I maintain technical notes and learning resources to document engineering concep
   <br/>
   <br/>
 
-  <!-- Contribution Activity -->
+  <!-- Recent Contribution Activity: 365-day display -->
 
   <picture>
     <source
@@ -665,7 +672,7 @@ I maintain technical notes and learning resources to document engineering concep
     />
     <img
       src="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/activity-light.svg"
-      alt="GitHub Contribution Activity"
+      alt="Recent GitHub Contribution Activity — Last 365 Days"
       width="100%"
     />
   </picture>
@@ -674,8 +681,9 @@ I maintain technical notes and learning resources to document engineering concep
   <br/>
 
   <sub>
-    Powered by My Engineering Journey Statistics Engine.
+    Powered by My Engineering Journey Statistics Engine v1.1.0.
     Automatically updated daily using GitHub Actions.
+    Historical coverage measures date completeness, not visibility of private or restricted contributions.
   </sub>
 
 </div>

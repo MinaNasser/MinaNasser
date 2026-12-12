@@ -3,7 +3,7 @@ GitHub API Client.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
-Version: 1.0.2
+Version: 1.1.0
 
 Responsibilities:
 - GitHub REST API integration
@@ -18,6 +18,7 @@ Responsibilities:
 - Explicit repository exclusion enforcement
 - Public repository filtering
 - Contribution data retrieval
+- Historical contribution windows and complete daily coverage
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ import random
 import re
 import time
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -36,7 +37,10 @@ from urllib.parse import urlencode, quote, urlsplit
 from urllib.request import Request, urlopen
 
 from .config import Settings, USER_AGENT
-from .models import GitHubUser, RepositoryStatistics
+from .models import (
+    GitHubUser, RepositoryStatistics, ContributionDay,
+    ContributionQueryWindow, ContributionHistoryCoverage, ContributionHistory,
+)
 
 
 # =========================================================
@@ -1668,6 +1672,143 @@ class GitHubClient:
             )
 
         return collection
+
+    # =====================================================
+    # Historical Contribution Analytics
+    # =====================================================
+
+    @staticmethod
+    def build_contribution_windows(
+        start_date: date, end_date: date,
+    ) -> tuple[ContributionQueryWindow, ...]:
+        """Partition an inclusive period into non-overlapping windows."""
+        if start_date > end_date:
+            raise ValueError("Invalid contribution period.")
+        windows = []
+        cursor = start_date
+        while cursor <= end_date:
+            last = cursor + timedelta(days=min(364, (end_date - cursor).days))
+            windows.append(ContributionQueryWindow(cursor, last))
+            if last == end_date:
+                break
+            cursor = last + timedelta(days=1)
+        return tuple(windows)
+
+    @staticmethod
+    def _contribution_count(value: Any, label: str) -> int:
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise GitHubResponseError(f"Invalid contribution count: {label}.")
+        return value
+
+    def get_contribution_window(
+        self, window: ContributionQueryWindow, *, as_of: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Fetch one inclusive UTC date window, never beyond the capture time."""
+        now = as_of or datetime.now(timezone.utc)
+        if now.tzinfo is None:
+            raise ValueError("Capture time must be timezone-aware.")
+        now = now.astimezone(timezone.utc)
+        start = datetime.combine(window.start_date, datetime.min.time(), timezone.utc)
+        end = min(datetime.combine(window.end_date, datetime.max.time(), timezone.utc), now)
+        if window.end_date > now.date() or start > end:
+            raise ValueError("Contribution window cannot extend into the future.")
+        data = self.graphql(CONTRIBUTIONS_QUERY, {
+            "username": self.settings.username,
+            "from": start.isoformat(),
+            "to": end.isoformat(timespec="seconds"),
+        })
+        user = data.get("user")
+        if not isinstance(user, dict) or not isinstance(user.get("login"), str) or user["login"].casefold() != self.settings.username.casefold():
+            raise GitHubResponseError("Historical contribution account mismatch.")
+        collection = user.get("contributionsCollection")
+        if not isinstance(collection, dict):
+            raise GitHubResponseError("Historical contribution collection is unavailable.")
+        return collection
+
+    def _parse_contribution_window(
+        self, window: ContributionQueryWindow, collection: dict[str, Any],
+    ) -> tuple[ContributionDay, ...]:
+        calendar = collection.get("contributionCalendar")
+        if not isinstance(calendar, dict) or not isinstance(calendar.get("weeks"), list):
+            raise GitHubResponseError("Invalid historical contribution calendar.")
+        levels = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2,
+                  "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
+        days = {}
+        for week in calendar["weeks"]:
+            if not isinstance(week, dict) or not isinstance(week.get("contributionDays"), list):
+                raise GitHubResponseError("Invalid contribution week.")
+            for item in week["contributionDays"]:
+                if not isinstance(item, dict):
+                    raise GitHubResponseError("Invalid contribution day.")
+                try:
+                    day = date.fromisoformat(item["date"])
+                except (KeyError, TypeError, ValueError):
+                    raise GitHubResponseError("Invalid contribution date.") from None
+                # GitHub may return padding days in boundary weeks.
+                if not window.start_date <= day <= window.end_date:
+                    continue
+                if day in days:
+                    raise GitHubResponseError("Duplicate historical contribution date.")
+                count = self._contribution_count(item.get("contributionCount"), "daily")
+                weekday = self._contribution_count(item.get("weekday"), "weekday")
+                level = item.get("contributionLevel")
+                if weekday != (day.weekday() + 1) % 7 or not isinstance(level, str) or level not in levels:
+                    raise GitHubResponseError("Invalid contribution weekday or level.")
+                days[day] = ContributionDay(day, count, weekday, levels[level])
+        if len(days) != window.total_days:
+            raise GitHubResponseError(f"Incomplete contribution window: {window.label}.")
+        result = tuple(days[key] for key in sorted(days))
+        total = self._contribution_count(calendar.get("totalContributions"), "calendar total")
+        if sum(day.count for day in result) != total:
+            raise GitHubResponseError(f"Contribution total mismatch: {window.label}.")
+        return result
+
+    def get_contribution_history(
+        self, user: GitHubUser | None = None, *, end_date: date | None = None,
+    ) -> ContributionHistory:
+        """Fetch complete GitHub-visible history from actual account creation."""
+        if not self.settings.is_authenticated:
+            raise GitHubAuthenticationError("Historical contributions require a GitHub token.")
+        user = user if user is not None else self.get_user()
+        if user.username.casefold() != self.settings.username.casefold():
+            raise GitHubResponseError("Historical contribution account mismatch.")
+        try:
+            created = datetime.fromisoformat(user.created_at.replace("Z", "+00:00"))
+            if created.tzinfo is None:
+                raise ValueError("Missing timezone")
+            start = created.astimezone(timezone.utc).date()
+        except (AttributeError, TypeError, ValueError):
+            raise GitHubResponseError("Invalid GitHub account creation timestamp.") from None
+        now = datetime.now(timezone.utc)
+        end = end_date if end_date is not None else now.date()
+        if end > now.date() or end < start:
+            raise GitHubResponseError("Invalid historical contribution period.")
+        windows = self.build_contribution_windows(start, end)
+        days = []
+        keys = ("totalCommitContributions", "totalPullRequestContributions",
+                "totalIssueContributions", "totalPullRequestReviewContributions")
+        totals = dict.fromkeys(keys, 0)
+        unique_repositories = None
+        for index, window in enumerate(windows, 1):
+            self.log(f"[{index}/{len(windows)}] Fetching contribution history: {window.label}")
+            collection = self.get_contribution_window(window, as_of=now)
+            days.extend(self._parse_contribution_window(window, collection))
+            for key in keys:
+                totals[key] += self._contribution_count(collection.get(key), key)
+            if len(windows) == 1:
+                unique_repositories = self._contribution_count(
+                    collection.get("totalRepositoriesWithContributedCommits"),
+                    "contributed repositories",
+                )
+        coverage = ContributionHistoryCoverage(start, end, windows)
+        history = ContributionHistory(
+            start_date=start, end_date=end, days=tuple(days), coverage=coverage,
+            total_commits=totals[keys[0]], total_pull_requests=totals[keys[1]],
+            total_issues=totals[keys[2]], total_reviews=totals[keys[3]],
+            contributed_repositories=unique_repositories,
+        )
+        self.log(f"Historical contribution coverage: {coverage.summary}", "SUCCESS")
+        return history
 
     # =====================================================
     # 28. Rate Limit Information

@@ -3,7 +3,7 @@
 # GitHub Statistics Automation
 #
 # Author: Mina Nasser Enjilizy
-# Version: 1.0.2
+# Version: 1.1.0
 #
 # Responsibilities:
 # - Validate Python source code
@@ -12,6 +12,7 @@
 # - Verify GitHub API connectivity
 # - Fetch GitHub statistics
 # - Report repository coverage
+# - Validate historical contribution coverage
 # - Generate custom SVG assets
 # - Validate generated files
 # - Publish statistics to a dedicated branch
@@ -87,7 +88,7 @@ env:
 
   PYTHON_VERSION: "3.12"
 
-  EXPECTED_ENGINE_VERSION: "1.0.2"
+  EXPECTED_ENGINE_VERSION: "1.1.0"
 
   STATISTICS_DIRECTORY: assets/statistics
 
@@ -201,6 +202,13 @@ jobs:
           settings = get_settings()
 
           settings.validate()
+
+          if not settings.uses_account_creation_date:
+              raise RuntimeError("Production requires account creation mode.")
+          if settings.contribution_query_max_days != 365 or settings.contribution_days != 365:
+              raise RuntimeError("Production requires 365-day query and display limits.")
+          if settings.resolve_contribution_start_date("2019-04-17T00:00:00Z").isoformat() != "2019-04-17":
+              raise RuntimeError("Dynamic account creation date resolution failed.")
 
           expected_version = os.environ[
               "EXPECTED_ENGINE_VERSION"
@@ -386,10 +394,10 @@ jobs:
 
           test_count = int(match.group(1))
 
-          if test_count < 83:
+          if test_count < 114:
 
               raise RuntimeError(
-                  f"Expected at least 83 regression tests. "
+                  f"Expected at least 114 regression tests. "
                   f"Actual: {test_count}."
               )
 
@@ -435,6 +443,7 @@ jobs:
             echo "| Python Environment | Passed |"
             echo "| Source Compilation | Passed |"
             echo "| Configuration Validation | Passed |"
+            echo "| Historical Configuration | Passed |"
             echo "| Repository Exclusion Policy | Passed |"
             echo "| Automated Regression Tests | Passed |"
             echo "| Executed Tests | ${TEST_COUNT} |"
@@ -863,6 +872,78 @@ jobs:
       # 07. Validate Generated Assets
       # ---------------------------------------------------
 
+      - name: Validate Historical Contribution Coverage
+        id: historical-coverage
+        shell: bash
+        run: |
+          python - <<'PYTHON'
+          import os
+          import re
+          from datetime import date, datetime, timezone
+          from pathlib import Path
+
+          content = (Path(os.environ["RUNNER_TEMP"]) / "statistics-generation.log").read_text(encoding="utf-8")
+          summary = content.rsplit("STATISTICS GENERATION SUMMARY", 1)
+          if len(summary) != 2 or "HISTORICAL CONTRIBUTION COVERAGE" not in summary[1]:
+              raise RuntimeError("Historical generation summary missing.")
+
+          def field(name):
+              matches = re.findall(rf"^{re.escape(name)}[ \t]*:[ \t]*([^\r\n]+)$", summary[1], re.MULTILINE)
+              if len(matches) != 1:
+                  raise RuntimeError(f"Missing or ambiguous historical field: {name}")
+              return matches[0].strip()
+
+          def count(name, suffix=""):
+              value = field(name)
+              if suffix:
+                  if not value.endswith(suffix):
+                      raise RuntimeError(f"Invalid unit: {name}")
+                  value = value.removesuffix(suffix)
+              if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)", value):
+                  raise RuntimeError(f"Invalid count: {name}")
+              return int(value.replace(",", ""))
+
+          created = datetime.fromisoformat(field("Account Created").replace("Z", "+00:00"))
+          if created.utcoffset() is None:
+              raise RuntimeError("Account creation timestamp lacks timezone.")
+          start = date.fromisoformat(field("Historical Start"))
+          end = date.fromisoformat(field("Historical End"))
+          generated = datetime.fromisoformat(field("Generated At").replace("Z", "+00:00"))
+          if generated.utcoffset() is None:
+              raise RuntimeError("Generation timestamp lacks timezone.")
+          if start != created.astimezone(timezone.utc).date() or end != generated.astimezone(timezone.utc).date() or end < start:
+              raise RuntimeError("Historical date range mismatch.")
+          days = count("Historical Days")
+          covered = count("Covered Days")
+          windows = count("Query Windows")
+          if days != (end - start).days + 1 or covered != days or windows != (days + 364) // 365:
+              raise RuntimeError("Incomplete historical date accounting.")
+          if field("Historical Coverage") != "100.00%" or field("Complete History") != "YES":
+              raise RuntimeError("Historical coverage is incomplete.")
+          total = count("Total Contributions")
+          active = count("Active Days")
+          current = count("Current Streak", " days")
+          longest = count("Longest Streak", " days")
+          if not 0 <= current <= longest <= active <= min(days, total):
+              raise RuntimeError("Inconsistent historical streak or activity totals.")
+          display_start = date.fromisoformat(field("Display Start"))
+          display_end = date.fromisoformat(field("Display End"))
+          display_days = count("Display Days")
+          display_total = count("Display Contributions")
+          if display_end != end or display_start < start or display_days != min(days, 365) or (display_end - display_start).days + 1 != display_days or display_total > total:
+              raise RuntimeError("Invalid recent activity display period.")
+          values = dict(historical_start=start, historical_end=end, historical_days=days,
+                        query_windows=windows, historical_coverage="100.00%", total_contributions=total,
+                        total_commits=count("Total Commits"), total_pull_requests=count("Total Pull Requests"),
+                        total_issues=count("Total Issues"), total_reviews=count("Total Reviews"),
+                        active_days=active, current_streak=current, longest_streak=longest,
+                        display_days=display_days, display_contributions=display_total)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              for key, value in values.items():
+                  output.write(f"{key}={value}\n")
+          print("[SUCCESS] Historical contribution coverage validated.")
+          PYTHON
+
       - name: Validate Generated SVG Assets
 
         id: validate-assets
@@ -1059,6 +1140,22 @@ jobs:
 
           FULL_COVERAGE: ${{ steps.repository-coverage.outputs.full_coverage }}
 
+          HISTORICAL_START: ${{ steps.historical-coverage.outputs.historical_start }}
+          HISTORICAL_END: ${{ steps.historical-coverage.outputs.historical_end }}
+          HISTORICAL_DAYS: ${{ steps.historical-coverage.outputs.historical_days }}
+          QUERY_WINDOWS: ${{ steps.historical-coverage.outputs.query_windows }}
+          HISTORICAL_COVERAGE: ${{ steps.historical-coverage.outputs.historical_coverage }}
+          TOTAL_CONTRIBUTIONS: ${{ steps.historical-coverage.outputs.total_contributions }}
+          TOTAL_COMMITS: ${{ steps.historical-coverage.outputs.total_commits }}
+          TOTAL_PULL_REQUESTS: ${{ steps.historical-coverage.outputs.total_pull_requests }}
+          TOTAL_ISSUES: ${{ steps.historical-coverage.outputs.total_issues }}
+          TOTAL_REVIEWS: ${{ steps.historical-coverage.outputs.total_reviews }}
+          ACTIVE_DAYS: ${{ steps.historical-coverage.outputs.active_days }}
+          CURRENT_STREAK: ${{ steps.historical-coverage.outputs.current_streak }}
+          LONGEST_STREAK: ${{ steps.historical-coverage.outputs.longest_streak }}
+          DISPLAY_DAYS: ${{ steps.historical-coverage.outputs.display_days }}
+          DISPLAY_CONTRIBUTIONS: ${{ steps.historical-coverage.outputs.display_contributions }}
+
           ASSET_COUNT: ${{ steps.validate-assets.outputs.asset_count }}
 
           TOTAL_BYTES: ${{ steps.validate-assets.outputs.total_bytes }}
@@ -1106,6 +1203,28 @@ jobs:
             echo ""
             echo "Account-wide contribution metrics remain independent."
             echo ""
+            echo "### Historical Contribution Analytics"
+            echo ""
+            echo "| Metric | Value |"
+            echo "|---|---:|"
+            echo "| Historical Start | ${HISTORICAL_START} |"
+            echo "| Historical End | ${HISTORICAL_END} |"
+            echo "| Historical Days | ${HISTORICAL_DAYS} |"
+            echo "| Query Windows | ${QUERY_WINDOWS} |"
+            echo "| Historical Coverage | ${HISTORICAL_COVERAGE} |"
+            echo "| Total Contributions | ${TOTAL_CONTRIBUTIONS} |"
+            echo "| Total Commits | ${TOTAL_COMMITS} |"
+            echo "| Total Pull Requests | ${TOTAL_PULL_REQUESTS} |"
+            echo "| Total Issues | ${TOTAL_ISSUES} |"
+            echo "| Total Reviews | ${TOTAL_REVIEWS} |"
+            echo "| Active Days | ${ACTIVE_DAYS} |"
+            echo "| Current Streak | ${CURRENT_STREAK} |"
+            echo "| Longest Streak | ${LONGEST_STREAK} |"
+            echo "| Display Days | ${DISPLAY_DAYS} |"
+            echo "| Display Contributions | ${DISPLAY_CONTRIBUTIONS} |"
+            echo ""
+            echo "Coverage measures retrieved dates, not hidden or inaccessible activity."
+            echo ""
             echo "### Generated SVG Assets"
             echo ""
 
@@ -1149,6 +1268,8 @@ jobs:
             echo "- Check structured repository block diagnostics."
             echo "- Review the explicit repository exclusion policy."
             echo "- Verify repository coverage accounting."
+            echo "- Verify historical query windows and date coverage."
+            echo "- Verify historical streak and recent display consistency."
             echo "- Check primary and secondary rate limits."
             echo "- Review retry attempts and waiting periods."
             echo "- Verify SVG validation results."

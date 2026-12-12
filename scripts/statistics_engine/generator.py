@@ -3,7 +3,7 @@ Statistics Generator.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
-Version: 1.0.2
+Version: 1.1.0
 
 Responsibilities:
 - Statistics generation orchestration
@@ -13,6 +13,7 @@ Responsibilities:
 - Explicit repository exclusion policy
 - Repository coverage reporting
 - Repository progress diagnostics
+- Historical contribution retrieval and validation
 - Analytics processing
 - SVG rendering
 - Asset validation
@@ -47,6 +48,8 @@ from .github_client import (
 from .analytics import StatisticsAnalytics
 
 from .models import (
+    GitHubUser,
+    ContributionHistory,
     RepositoryStatistics,
     RepositoryCoverage,
     StatisticsSnapshot,
@@ -266,7 +269,7 @@ class StatisticsGenerator:
     # 06. Fetch GitHub User
     # =====================================================
 
-    def fetch_user(self):
+    def fetch_user(self) -> GitHubUser:
 
         started_at = perf_counter()
 
@@ -526,64 +529,27 @@ class StatisticsGenerator:
     # 09. Fetch Contribution Statistics
     # =====================================================
 
-    def fetch_contributions(self):
-
+    def fetch_contributions(self, user: GitHubUser) -> ContributionHistory:
+        """Retrieve complete account history; never fall back to one year."""
         started_at = perf_counter()
-
-        self.log(
-            "Fetching contribution statistics."
-        )
-
-        # Capture the expected calendar end date.
-        # Reject a run that crosses UTC midnight
-        # during contribution retrieval.
-
-        end_date = datetime.now(
-            timezone.utc
-        ).date()
-
-        self.log(
-            f"Contribution period: "
-            f"{self.settings.contribution_days} days"
-        )
-
-        self.log(
-            f"Contribution calendar end date: "
-            f"{end_date.isoformat()}"
-        )
-
-        contributions = (
-            self.client.get_contributions()
-        )
-
-        if datetime.now(
-            timezone.utc
-        ).date() != end_date:
-
+        end_date = datetime.now(timezone.utc).date()
+        start_date = self.settings.resolve_contribution_start_date(user.created_at)
+        self.log(f"Historical contribution period: {start_date} to {end_date}")
+        self.log(f"Display calendar: {self.settings.contribution_days} days")
+        history = self.client.get_contribution_history(user=user, end_date=end_date)
+        if datetime.now(timezone.utc).date() != end_date:
             raise GitHubResponseError(
-                "UTC date changed during contribution "
-                "retrieval. Please retry generation."
+                "UTC date changed during contribution retrieval. Please retry generation."
             )
-
-        if contributions is None:
-
-            raise GitHubResponseError(
-                "Contribution statistics are unavailable."
-            )
-
-        elapsed = (
-            perf_counter() - started_at
-        )
-
-        self.log(
-
-            f"Contribution statistics retrieved "
-            f"in {elapsed:.2f}s.",
-
-            "SUCCESS",
-        )
-
-        return contributions, end_date
+        if not isinstance(history, ContributionHistory):
+            raise GitHubResponseError("Historical contribution data is unavailable.")
+        if (history.start_date != start_date or history.end_date != end_date
+                or not history.coverage.is_complete):
+            raise GitHubResponseError("Historical contribution coverage is incomplete or mismatched.")
+        self.log(f"Historical contribution coverage: {history.coverage.summary}")
+        self.log(f"Historical contributions: {history.total_contributions:,}")
+        self.log(f"Contribution history retrieved in {perf_counter() - started_at:.2f}s.", "SUCCESS")
+        return history
 
     # =====================================================
     # 10. Fetch Statistics Snapshot
@@ -639,10 +605,7 @@ class StatisticsGenerator:
 
         # Step 05 — Contribution statistics.
 
-        contributions, end_date = (
-
-            self.fetch_contributions()
-        )
+        history = self.fetch_contributions(user)
 
         # Step 06 — Analytics processing.
 
@@ -660,9 +623,9 @@ class StatisticsGenerator:
 
             repositories=enriched_repositories,
 
-            contributions=contributions,
+            contribution_history=history,
 
-            end_date=end_date,
+            end_date=history.end_date,
 
             repository_coverage=coverage,
         )
@@ -671,6 +634,9 @@ class StatisticsGenerator:
 
         if snapshot.repository_coverage != coverage:
             raise GitHubResponseError("Snapshot repository coverage mismatch.")
+
+        if snapshot.contribution_history != history:
+            raise GitHubResponseError("Snapshot historical contribution data mismatch.")
 
         if snapshot.calendar is None:
 
@@ -683,6 +649,15 @@ class StatisticsGenerator:
             raise GitHubResponseError(
                 "Contribution streak is unavailable."
             )
+
+        if snapshot.calendar != history.create_display_calendar(self.settings.contribution_days):
+            raise GitHubResponseError("Snapshot display calendar mismatch.")
+
+        if snapshot.streak.total_contributions != history.total_contributions:
+            raise GitHubResponseError("Snapshot historical streak total mismatch.")
+
+        if datetime.now(timezone.utc).date() != history.end_date:
+            raise GitHubResponseError("UTC date changed during analytics. Please retry generation.")
 
         analytics_elapsed = (
 
