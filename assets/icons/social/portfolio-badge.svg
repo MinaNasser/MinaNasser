@@ -1,0 +1,53 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="155"
+     height="46"
+     viewBox="0 0 155 46"
+     role="img"
+     aria-labelledby="title">
+
+  <title id="title">My Engineering Journey Portfolio</title>
+
+  <rect
+    x="0.5"
+    y="0.5"
+    width="154"
+    height="45"
+    rx="8"
+    fill="#0D1715"
+    stroke="#00A86B"
+  />
+
+  <!-- Globe Icon -->
+  <g transform="translate(14 13)"
+     fill="none"
+     stroke="#34D399"
+     stroke-width="1.5"
+     stroke-linecap="round">
+
+    <circle cx="10" cy="10" r="10"/>
+    <ellipse cx="10" cy="10" rx="4.5" ry="10"/>
+    <path d="M0 10H20"/>
+
+  </g>
+
+  <!-- Label -->
+  <text
+    x="46"
+    y="28"
+    fill="#ECFDF5"
+    font-family="Segoe UI, Arial, sans-serif"
+    font-size="14"
+    font-weight="600">Portfolio</text>
+
+  <!-- External Link -->
+  <path
+    d="M135 18H142V25 M135 25L142 18"
+    fill="none"
+    stroke="#34D399"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+</svg>

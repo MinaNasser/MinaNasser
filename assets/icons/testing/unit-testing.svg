@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="64"
+     height="64"
+     viewBox="0 0 64 64"
+     role="img"
+     aria-labelledby="title">
+
+  <title id="title">Unit Testing</title>
+
+  <rect
+    x="1"
+    y="1"
+    width="62"
+    height="62"
+    rx="12"
+    fill="#0D1715"
+    stroke="#00A86B"
+    stroke-width="1.5"
+  />
+
+  <g transform="translate(17 9) scale(1.25)"
+     fill="none"
+     stroke="#34D399"
+     stroke-width="1.6"
+     stroke-linecap="round"
+     stroke-linejoin="round">
+
+    <path d="M9 2H15M10 2V9L3 20Q2 22 5 22H19Q22 22 21 20L14 9V2M6 16H18"/>
+
+  </g>
+
+  <text
+    x="32"
+    y="53"
+    text-anchor="middle"
+    font-family="Segoe UI, Arial, sans-serif"
+    font-size="8"
+    font-weight="600"
+    fill="#ECFDF5">Unit Test</text>
+
+</svg>

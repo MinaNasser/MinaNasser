@@ -1,0 +1,359 @@
+
+# =========================================================
+# My Engineering Journey
+# GitHub Statistics Automation
+#
+# Author: Mina Nasser Enjilizy
+#
+# Responsibilities:
+# - Fetch GitHub statistics
+# - Generate custom SVG assets
+# - Validate generated files
+# - Publish statistics to a dedicated branch
+# =========================================================
+
+name: Generate GitHub Statistics
+
+# =========================================================
+# 01. Workflow Triggers
+# =========================================================
+
+on:
+
+  schedule:
+
+    # Every day at 01:00 UTC
+    - cron: "0 1 * * *"
+
+  workflow_dispatch:
+
+  push:
+
+    branches:
+      - main
+
+    paths:
+      - "scripts/generate-statistics.py"
+      - "scripts/statistics_engine/**"
+      - ".github/workflows/statistics.yml"
+
+
+# =========================================================
+# 02. Workflow Permissions
+# =========================================================
+
+permissions:
+
+  contents: write
+
+
+# =========================================================
+# 03. Concurrency
+# =========================================================
+
+concurrency:
+
+  group: github-profile-statistics
+
+  cancel-in-progress: false
+
+
+# =========================================================
+# 04. Environment Configuration
+# =========================================================
+
+env:
+
+  GITHUB_USERNAME: MinaNasser
+
+  PYTHON_VERSION: "3.12"
+
+  STATISTICS_DIRECTORY: assets/statistics
+
+  PYTHONUNBUFFERED: "1"
+
+  PYTHONDONTWRITEBYTECODE: "1"
+
+
+# =========================================================
+# 05. Statistics Generation Job
+# =========================================================
+
+jobs:
+
+  generate-statistics:
+
+    name: Generate and Publish Statistics
+
+    if: github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
+    steps:
+
+      # ---------------------------------------------------
+      # 01. Checkout Repository
+      # ---------------------------------------------------
+
+      - name: Checkout Repository
+
+        uses: actions/checkout@v4
+
+        with:
+
+          fetch-depth: 1
+
+          persist-credentials: false
+
+
+      # ---------------------------------------------------
+      # 02. Configure Python
+      # ---------------------------------------------------
+
+      - name: Setup Python
+
+        uses: actions/setup-python@v5
+
+        with:
+
+          python-version: ${{ env.PYTHON_VERSION }}
+
+
+      # ---------------------------------------------------
+      # 03. Verify Python Environment
+      # ---------------------------------------------------
+
+      - name: Verify Python Environment
+
+        run: |
+
+          python --version
+
+          python scripts/generate-statistics.py --version
+
+
+      # ---------------------------------------------------
+      # 04. Validate Python Source Code
+      # ---------------------------------------------------
+
+      - name: Validate Python Source Code
+
+        run: |
+
+          python -m compileall -q scripts/statistics_engine
+
+          python -m py_compile scripts/generate-statistics.py
+
+
+      # ---------------------------------------------------
+      # 05. Verify GitHub API Connection
+      # ---------------------------------------------------
+
+      - name: Verify GitHub API Connection
+
+        env:
+
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+        run: |
+
+          python scripts/generate-statistics.py --check
+
+
+      # ---------------------------------------------------
+      # 06. Generate Statistics
+      # ---------------------------------------------------
+
+      - name: Generate Statistics SVG Assets
+
+        env:
+
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+        run: |
+
+          python scripts/generate-statistics.py
+
+
+      # ---------------------------------------------------
+      # 07. Validate Generated Assets
+      # ---------------------------------------------------
+
+      - name: Validate Generated SVG Assets
+
+        shell: bash
+
+        run: |
+
+          python - <<'PYTHON'
+
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          directory = Path("assets/statistics")
+
+          themes = (
+              "dark",
+              "light",
+          )
+
+          cards = (
+              "github-stats",
+              "top-languages",
+              "streak",
+              "activity",
+          )
+
+          expected = {
+              f"{card}-{theme}.svg"
+              for theme in themes
+              for card in cards
+          }
+
+          actual = {
+              path.name
+              for path in directory.glob("*.svg")
+          }
+
+          missing = expected - actual
+          unexpected = actual - expected
+
+          if missing or unexpected:
+
+              raise RuntimeError(
+                  f"Invalid asset collection. "
+                  f"Missing: {sorted(missing)}. "
+                  f"Unexpected: {sorted(unexpected)}."
+              )
+
+          total_bytes = 0
+
+          for filename in sorted(expected):
+
+              path = directory / filename
+
+              size = path.stat().st_size
+
+              if size <= 0:
+
+                  raise RuntimeError(
+                      f"Empty SVG file: {filename}"
+                  )
+
+              root = ElementTree.parse(path).getroot()
+
+              if root.tag != (
+                  "{http://www.w3.org/2000/svg}svg"
+              ):
+
+                  raise RuntimeError(
+                      f"Invalid SVG root: {filename}"
+                  )
+
+              if not root.get("viewBox"):
+
+                  raise RuntimeError(
+                      f"Missing viewBox: {filename}"
+                  )
+
+              total_bytes += size
+
+              print(
+                  f"[VALID] {filename:<30} "
+                  f"{size:,} bytes"
+              )
+
+          print()
+          print(f"Generated SVGs: {len(expected)}")
+          print(f"Total Size: {total_bytes:,} bytes")
+          print("All statistics assets validated.")
+
+          PYTHON
+
+
+      # ---------------------------------------------------
+      # 08. Publish Statistics
+      # ---------------------------------------------------
+
+      - name: Publish Statistics Assets
+
+        uses: peaceiris/actions-gh-pages@v4
+
+        with:
+
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+          publish_branch: statistics
+
+          publish_dir: ./assets/statistics
+
+          enable_jekyll: false
+
+          force_orphan: false
+
+          keep_files: false
+
+          user_name: "github-actions[bot]"
+
+          user_email: "41898282+github-actions[bot]@users.noreply.github.com"
+
+          commit_message: "chore(statistics): update GitHub profile statistics"
+
+
+      # ---------------------------------------------------
+      # 09. Workflow Summary
+      # ---------------------------------------------------
+
+      - name: Generate Workflow Summary
+
+        if: success()
+
+        shell: bash
+
+        run: |
+
+          {
+            echo "## GitHub Statistics Generation"
+            echo ""
+            echo "| Property | Value |"
+            echo "|---|---|"
+            echo "| Account | ${GITHUB_USERNAME} |"
+            echo "| Python | ${PYTHON_VERSION} |"
+            echo "| Themes | Dark / Light |"
+            echo "| Generated Assets | 8 |"
+            echo "| Publish Branch | statistics |"
+            echo "| Status | Success |"
+            echo ""
+            echo "### Generated SVG Assets"
+            echo ""
+
+            for file in assets/statistics/*.svg; do
+              echo "- $(basename "$file")"
+            done
+
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
+      # ---------------------------------------------------
+      # 10. Failure Summary
+      # ---------------------------------------------------
+
+      - name: Generate Failure Summary
+
+        if: failure()
+
+        shell: bash
+
+        run: |
+
+          {
+            echo "## Statistics Generation Failed"
+            echo ""
+            echo "One or more workflow steps failed."
+            echo ""
+            echo "Review the workflow logs for details."
+            echo ""
+            echo "Publishing is skipped if generation or validation fails."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="64"
+     height="64"
+     viewBox="0 0 64 64"
+     role="img"
+     aria-labelledby="title">
+
+  <title id="title">Automated Testing</title>
+
+  <rect
+    x="1"
+    y="1"
+    width="62"
+    height="62"
+    rx="12"
+    fill="#0D1715"
+    stroke="#00A86B"
+    stroke-width="1.5"
+  />
+
+  <g transform="translate(17 9) scale(1.25)"
+     fill="none"
+     stroke="#34D399"
+     stroke-width="1.6"
+     stroke-linecap="round"
+     stroke-linejoin="round">
+
+    <circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/><path d="M12 0V3M12 21V24M0 12H3M21 12H24M3 3L6 6M18 18L21 21M3 21L6 18M18 6L21 3"/>
+
+  </g>
+
+  <text
+    x="32"
+    y="53"
+    text-anchor="middle"
+    font-family="Segoe UI, Arial, sans-serif"
+    font-size="8"
+    font-weight="600"
+    fill="#ECFDF5">Automation</text>
+
+</svg>
