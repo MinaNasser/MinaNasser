@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="64"
+     height="64"
+     viewBox="0 0 64 64"
+     role="img"
+     aria-labelledby="title">
+
+  <title id="title">Internet Information Services</title>
+
+  <rect
+    x="1"
+    y="1"
+    width="62"
+    height="62"
+    rx="12"
+    fill="#0D1715"
+    stroke="#00A86B"
+    stroke-width="1.5"
+  />
+
+  <g transform="translate(17 9) scale(1.25)"
+     fill="none"
+     stroke="#34D399"
+     stroke-width="1.6"
+     stroke-linecap="round"
+     stroke-linejoin="round">
+
+    <rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6H8M6 18H8M15 6H18M15 18H18"/>
+
+  </g>
+
+  <text
+    x="32"
+    y="53"
+    text-anchor="middle"
+    font-family="Segoe UI, Arial, sans-serif"
+    font-size="9"
+    font-weight="600"
+    fill="#ECFDF5">IIS</text>
+
+</svg>

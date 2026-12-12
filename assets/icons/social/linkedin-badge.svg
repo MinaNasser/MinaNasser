@@ -1,0 +1,60 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="150"
+     height="46"
+     viewBox="0 0 150 46"
+     role="img"
+     aria-labelledby="title">
+
+  <title id="title">Connect on LinkedIn</title>
+
+  <rect
+    x="0.5"
+    y="0.5"
+    width="149"
+    height="45"
+    rx="8"
+    fill="#0D1715"
+    stroke="#00A86B"
+  />
+
+  <!-- LinkedIn Icon -->
+  <g transform="translate(14 13)"
+     fill="#34D399">
+
+    <rect x="0" y="0" width="20" height="20" rx="3"/>
+
+    <circle cx="5" cy="5" r="1.5" fill="#0D1715"/>
+
+    <path
+      d="M3.7 8H6.3V17H3.7Z
+         M8.5 8H11V9.3
+         C11.7 8.3 12.7 7.8 14 7.8
+         C16.5 7.8 17.5 9.4 17.5 12V17H14.8V12.3
+         C14.8 10.8 14.3 10.1 13.2 10.1
+         C11.8 10.1 11.2 11.1 11.2 12.5V17H8.5Z"
+      fill="#0D1715"
+    />
+
+  </g>
+
+  <!-- Label -->
+  <text
+    x="46"
+    y="28"
+    fill="#ECFDF5"
+    font-family="Segoe UI, Arial, sans-serif"
+    font-size="14"
+    font-weight="600">LinkedIn</text>
+
+  <!-- External Link -->
+  <path
+    d="M130 18H137V25 M130 25L137 18"
+    fill="none"
+    stroke="#34D399"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+</svg>

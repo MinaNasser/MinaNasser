@@ -4,6 +4,13 @@
 
      Personal Brand: My Engineering Journey
      Primary Color: #00A86B
+
+     Design System:
+     - Custom SVG Branding
+     - Local Technology Icons
+     - Custom Social Badges
+     - Dark & Light Theme Support
+     - Automated GitHub Statistics
      ========================================================= -->
 
 <!-- =========================================================
@@ -34,30 +41,42 @@
     />
   </picture>
 
+  <br/>
+
   <a href="https://my-engineering-journey.vercel.app/">
     <img
-      src="https://img.shields.io/badge/Portfolio-047857?style=for-the-badge&logo=vercel&logoColor=white"
+      src="./assets/icons/social/portfolio-badge.svg"
       alt="Portfolio"
+      height="46"
     />
   </a>
   <a href="https://www.linkedin.com/in/mina-nasser-al5al/">
     <img
-      src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white"
+      src="./assets/icons/social/linkedin-badge.svg"
       alt="LinkedIn"
+      height="46"
     />
   </a>
   <a href="mailto:minanasser82018@gmail.com">
     <img
-      src="https://img.shields.io/badge/Email-EA4335?style=for-the-badge&logo=gmail&logoColor=white"
+      src="./assets/icons/social/email-badge.svg"
       alt="Email"
+      height="46"
     />
   </a>
 
-  <p>
-    <strong>Software Engineer @ NileUnited</strong>
-    <br/>
-    Cairo, Egypt
-  </p>
+  <br/>
+  <br/>
+
+<strong>Software Engineer @ NileUnited</strong>
+
+  <br/>
+
+.NET · Angular · Software Architecture
+
+  <br/>
+
+Cairo, Egypt
 
 </div>
 
@@ -69,18 +88,27 @@
 
 ## About Me
 
-I am a **Software Engineer** specializing in **.NET, Angular, and software architecture**, with professional experience building and maintaining production systems across education, customer relationship management, and healthcare domains.
+I am a **Software Engineer specializing in .NET, Angular, and software architecture**, with professional experience developing and maintaining production software across education, customer relationship management, and healthcare domains.
 
 My work focuses on transforming complex business requirements into secure, reliable, and maintainable software solutions.
 
-I am particularly interested in backend engineering, API design, multi-tenant systems, real-time communication, and architectural decisions that support long-term product growth.
+I am particularly interested in backend engineering, API security, multi-tenant systems, real-time communication, and architectural decisions that support long-term product growth.
 
-- Building production-ready applications using **C# and ASP.NET Core**.
-- Designing secure APIs and maintainable backend architectures.
-- Developing modern web applications with **Angular and TypeScript**.
-- Integrating external services and real-time communication systems.
-- Improving software reliability through testing, debugging, and code reviews.
-- Continuously expanding my knowledge of distributed systems and cloud-native technologies.
+### What I Do
+
+- Develop production-ready applications using **C# and ASP.NET Core**.
+- Design secure APIs and maintainable backend architectures.
+- Build modern web applications using **Angular and TypeScript**.
+- Implement authentication, authorization, and tenant isolation.
+- Integrate external services and real-time communication systems.
+- Improve software reliability through testing, debugging, and code reviews.
+- Contribute to software delivery through CI/CD and cloud deployment.
+
+### Engineering Mindset
+
+> I turn complex problems into reliable software.
+
+I believe that good software engineering is not only about delivering working features, but also about building systems that remain understandable, secure, maintainable, and adaptable over time.
 
 ---
 
@@ -102,6 +130,8 @@ Developing and maintaining production software across two major platforms.
 
 A global education platform connecting students and teachers through integrated web and mobile applications.
 
+**Key Responsibilities**
+
 - Develop backend services and business workflows for educational operations.
 - Implement session scheduling, subscription management, and payment-related features.
 - Build notification systems, background jobs, and real-time communication services.
@@ -109,11 +139,25 @@ A global education platform connecting students and teachers through integrated 
 - Integrate external authentication and third-party services.
 - Maintain secure, reliable, and scalable application functionality.
 
-**Technologies:** `.NET` · `Angular` · `SignalR` · `SQL Server` · `EF Core` · `Hangfire` · `Azure`
+**Technology Stack**
+
+<p align="left">
+  <img src="./assets/icons/backend/dotnet.svg" width="42" height="42" alt=".NET" title=".NET" />
+  <img src="./assets/icons/frontend/angular.svg" width="42" height="42" alt="Angular" title="Angular" />
+  <img src="./assets/icons/backend/signalr.svg" width="42" height="42" alt="SignalR" title="SignalR" />
+  <img src="./assets/icons/databases/sqlserver.svg" width="42" height="42" alt="SQL Server" title="SQL Server" />
+  <img src="./assets/icons/databases/efcore.svg" width="42" height="42" alt="Entity Framework Core" title="Entity Framework Core" />
+  <img src="./assets/icons/messaging/hangfire.svg" width="42" height="42" alt="Hangfire" title="Hangfire" />
+  <img src="./assets/icons/devops/azure.svg" width="42" height="42" alt="Azure" title="Azure" />
+</p>
+
+`.NET` · `Angular` · `SignalR` · `SQL Server` · `EF Core` · `Hangfire` · `Azure`
 
 #### FLOWS CRM
 
 A multi-tenant customer relationship management and communication platform focused on Meta integrations.
+
+**Key Responsibilities**
 
 - Develop backend APIs and customer communication workflows.
 - Implement and verify role-based access control and tenant isolation.
@@ -122,7 +166,20 @@ A multi-tenant customer relationship management and communication platform focus
 - Investigate production defects and perform regression testing.
 - Contribute to API security, data protection, and application reliability.
 
-**Technologies:** `.NET` · `Angular` · `SignalR` · `SQL Server` · `Meta APIs` · `Azure DevOps`
+**Technology Stack**
+
+<p align="left">
+  <img src="./assets/icons/backend/dotnet.svg" width="42" height="42" alt=".NET" title=".NET" />
+  <img src="./assets/icons/frontend/angular.svg" width="42" height="42" alt="Angular" title="Angular" />
+  <img src="./assets/icons/backend/signalr.svg" width="42" height="42" alt="SignalR" title="SignalR" />
+  <img src="./assets/icons/databases/sqlserver.svg" width="42" height="42" alt="SQL Server" title="SQL Server" />
+  <img src="./assets/icons/messaging/meta-api.svg" width="42" height="42" alt="Meta APIs" title="Meta APIs" />
+  <img src="./assets/icons/security/rbac.svg" width="42" height="42" alt="RBAC" title="RBAC" />
+  <img src="./assets/icons/security/tenant-isolation.svg" width="42" height="42" alt="Tenant Isolation" title="Tenant Isolation" />
+  <img src="./assets/icons/devops/azuredevops.svg" width="42" height="42" alt="Azure DevOps" title="Azure DevOps" />
+</p>
+
+`.NET` · `Angular` · `SignalR` · `SQL Server` · `Meta APIs` · `RBAC` · `Tenant Isolation` · `Azure DevOps`
 
 ### Diamond Medical Services
 
@@ -132,6 +189,8 @@ A multi-tenant customer relationship management and communication platform focus
 
 Contributed to a healthcare ERP and insurance management system supporting healthcare institutions and administrative operations.
 
+**Key Responsibilities**
+
 - Developed backend APIs and administrative application modules.
 - Implemented healthcare and insurance management workflows.
 - Applied Clean Architecture, CQRS, and maintainable design patterns.
@@ -139,7 +198,20 @@ Contributed to a healthcare ERP and insurance management system supporting healt
 - Developed real-time appointment and queue notification capabilities.
 - Contributed to database design and application maintenance.
 
-**Technologies:** `.NET` · `Angular` · `SignalR` · `SQL Server` · `EF Core` · `MediatR`
+**Technology Stack**
+
+<p align="left">
+  <img src="./assets/icons/backend/dotnet.svg" width="42" height="42" alt=".NET" title=".NET" />
+  <img src="./assets/icons/frontend/angular.svg" width="42" height="42" alt="Angular" title="Angular" />
+  <img src="./assets/icons/backend/signalr.svg" width="42" height="42" alt="SignalR" title="SignalR" />
+  <img src="./assets/icons/databases/sqlserver.svg" width="42" height="42" alt="SQL Server" title="SQL Server" />
+  <img src="./assets/icons/databases/efcore.svg" width="42" height="42" alt="Entity Framework Core" title="Entity Framework Core" />
+  <img src="./assets/icons/architecture/mediatr.svg" width="42" height="42" alt="MediatR" title="MediatR" />
+  <img src="./assets/icons/architecture/clean-architecture.svg" width="42" height="42" alt="Clean Architecture" title="Clean Architecture" />
+  <img src="./assets/icons/architecture/cqrs.svg" width="42" height="42" alt="CQRS" title="CQRS" />
+</p>
+
+`.NET` · `Angular` · `SignalR` · `SQL Server` · `EF Core` · `MediatR` · `Clean Architecture` · `CQRS`
 
 ---
 
@@ -164,9 +236,12 @@ Contributed to a healthcare ERP and insurance management system supporting healt
 
 ### Engineering Principles
 
-> Build software that is understandable, secure, reliable, and adaptable to change.
-
-I value clear architectural boundaries, explicit business rules, meaningful abstractions, and engineering decisions that balance technical quality with real business needs.
+- **Architecture:** Maintain clear boundaries and explicit responsibilities.
+- **Security:** Treat authentication, authorization, and data protection as fundamental requirements.
+- **Reliability:** Validate business rules and prevent unintended behavior through testing.
+- **Maintainability:** Prefer understandable code and meaningful abstractions.
+- **Scalability:** Design systems that can evolve with changing business requirements.
+- **Continuous Improvement:** Learn from production experience, feedback, and technical challenges.
 
 ---
 
@@ -176,94 +251,193 @@ I value clear architectural boundaries, explicit business rules, meaningful abst
 
 ## Technical Stack
 
-### Languages
+The following technologies represent a combination of professional experience, practical projects, technical training, and continuous learning.
 
-<div align="left">
-  <img
-    src="https://skillicons.dev/icons?i=cs,ts,js,dart&theme=dark"
-    alt="C#, TypeScript, JavaScript and Dart"
-  />
-</div>
+<!-- 05.01 Programming Languages -->
+
+### Programming Languages
+
+<p align="left">
+  <img src="./assets/icons/languages/csharp.svg" width="52" height="52" alt="C#" title="C#" />
+  <img src="./assets/icons/languages/typescript.svg" width="52" height="52" alt="TypeScript" title="TypeScript" />
+  <img src="./assets/icons/languages/javascript.svg" width="52" height="52" alt="JavaScript" title="JavaScript" />
+  <img src="./assets/icons/languages/sql.svg" width="52" height="52" alt="SQL" title="SQL" />
+  <img src="./assets/icons/languages/dart.svg" width="52" height="52" alt="Dart" title="Dart" />
+</p>
 
 `C#` · `TypeScript` · `JavaScript` · `SQL` · `Dart`
 
+<!-- 05.02 Backend Development -->
+
 ### Backend Development
 
-<div align="left">
-  <img
-    src="https://skillicons.dev/icons?i=dotnet&theme=dark"
-    alt=".NET"
-  />
-</div>
+<p align="left">
+  <img src="./assets/icons/backend/dotnet.svg" width="52" height="52" alt=".NET" title=".NET" />
+  <img src="./assets/icons/backend/aspnetcore.svg" width="52" height="52" alt="ASP.NET Core" title="ASP.NET Core" />
+  <img src="./assets/icons/backend/aspnetmvc.svg" width="52" height="52" alt="ASP.NET MVC" title="ASP.NET MVC" />
+  <img src="./assets/icons/backend/webapi.svg" width="52" height="52" alt="Web API" title="Web API" />
+  <img src="./assets/icons/backend/restapi.svg" width="52" height="52" alt="REST API" title="REST API" />
+  <img src="./assets/icons/backend/signalr.svg" width="52" height="52" alt="SignalR" title="SignalR" />
+  <img src="./assets/icons/backend/linq.svg" width="52" height="52" alt="LINQ" title="LINQ" />
+  <img src="./assets/icons/backend/grpc.svg" width="52" height="52" alt="gRPC" title="gRPC" />
+  <img src="./assets/icons/backend/adonet.svg" width="52" height="52" alt="ADO.NET" title="ADO.NET" />
+</p>
 
-`.NET` · `ASP.NET Core Web API` · `ASP.NET MVC` · `REST APIs` · `SignalR` · `LINQ` · `gRPC` · `ADO.NET`
+`.NET` · `ASP.NET Core` · `ASP.NET MVC` · `Web API` · `REST APIs` · `SignalR` · `LINQ` · `gRPC` · `ADO.NET`
+
+<!-- 05.03 Frontend & Mobile Development -->
 
 ### Frontend & Mobile Development
 
-<div align="left">
-  <img
-    src="https://skillicons.dev/icons?i=angular,html,css,sass,bootstrap,tailwind,flutter&theme=dark"
-    alt="Frontend and mobile technologies"
-  />
-</div>
+<p align="left">
+  <img src="./assets/icons/frontend/angular.svg" width="52" height="52" alt="Angular" title="Angular" />
+  <img src="./assets/icons/frontend/rxjs.svg" width="52" height="52" alt="RxJS" title="RxJS" />
+  <img src="./assets/icons/frontend/html5.svg" width="52" height="52" alt="HTML5" title="HTML5" />
+  <img src="./assets/icons/frontend/css3.svg" width="52" height="52" alt="CSS3" title="CSS3" />
+  <img src="./assets/icons/frontend/sass.svg" width="52" height="52" alt="SCSS" title="SCSS" />
+  <img src="./assets/icons/frontend/bootstrap.svg" width="52" height="52" alt="Bootstrap" title="Bootstrap" />
+  <img src="./assets/icons/frontend/tailwind.svg" width="52" height="52" alt="Tailwind CSS" title="Tailwind CSS" />
+  <img src="./assets/icons/frontend/flutter.svg" width="52" height="52" alt="Flutter" title="Flutter" />
+</p>
 
 `Angular` · `RxJS` · `HTML5` · `CSS3` · `SCSS` · `Bootstrap` · `Tailwind CSS` · `Flutter`
 
+<!-- 05.04 Databases & Data Access -->
+
 ### Databases & Data Access
 
-<div align="left">
-  <img
-    src="https://skillicons.dev/icons?i=redis,mongodb,firebase&theme=dark"
-    alt="Redis, MongoDB and Firebase"
-  />
-</div>
+<p align="left">
+  <img src="./assets/icons/databases/sqlserver.svg" width="52" height="52" alt="SQL Server" title="SQL Server" />
+  <img src="./assets/icons/databases/efcore.svg" width="52" height="52" alt="Entity Framework Core" title="Entity Framework Core" />
+  <img src="./assets/icons/databases/tsql.svg" width="52" height="52" alt="T-SQL" title="T-SQL" />
+  <img src="./assets/icons/databases/redis.svg" width="52" height="52" alt="Redis" title="Redis" />
+  <img src="./assets/icons/databases/mongodb.svg" width="52" height="52" alt="MongoDB" title="MongoDB" />
+  <img src="./assets/icons/databases/firebase.svg" width="52" height="52" alt="Firebase" title="Firebase" />
+</p>
 
 `SQL Server` · `Entity Framework Core` · `T-SQL` · `Redis` · `MongoDB` · `Firebase`
 
-### Software Architecture
+<!-- 05.05 Software Architecture -->
+
+### Software Architecture & Design
+
+<p align="left">
+  <img src="./assets/icons/architecture/clean-architecture.svg" width="64" height="64" alt="Clean Architecture" title="Clean Architecture" />
+  <img src="./assets/icons/architecture/cqrs.svg" width="64" height="64" alt="CQRS" title="CQRS" />
+  <img src="./assets/icons/architecture/mediatr.svg" width="64" height="64" alt="MediatR" title="MediatR" />
+  <img src="./assets/icons/architecture/repository-pattern.svg" width="64" height="64" alt="Repository Pattern" title="Repository Pattern" />
+  <img src="./assets/icons/architecture/unit-of-work.svg" width="64" height="64" alt="Unit of Work" title="Unit of Work" />
+  <img src="./assets/icons/architecture/dependency-injection.svg" width="64" height="64" alt="Dependency Injection" title="Dependency Injection" />
+  <img src="./assets/icons/architecture/solid.svg" width="64" height="64" alt="SOLID" title="SOLID" />
+  <img src="./assets/icons/architecture/oop.svg" width="64" height="64" alt="OOP" title="OOP" />
+  <img src="./assets/icons/architecture/design-patterns.svg" width="64" height="64" alt="Design Patterns" title="Design Patterns" />
+</p>
 
 `Clean Architecture` · `CQRS` · `MediatR` · `Repository Pattern` · `Unit of Work` · `Dependency Injection` · `SOLID` · `OOP` · `Design Patterns`
 
+<!-- 05.06 Security & Identity -->
+
 ### Security & Identity
+
+<p align="left">
+  <img src="./assets/icons/security/identity.svg" width="64" height="64" alt="ASP.NET Core Identity" title="ASP.NET Core Identity" />
+  <img src="./assets/icons/security/jwt.svg" width="64" height="64" alt="JWT" title="JWT" />
+  <img src="./assets/icons/security/oauth2.svg" width="64" height="64" alt="OAuth 2.0" title="OAuth 2.0" />
+  <img src="./assets/icons/security/rbac.svg" width="64" height="64" alt="RBAC" title="RBAC" />
+  <img src="./assets/icons/security/multi-tenant.svg" width="64" height="64" alt="Multi-Tenant Authorization" title="Multi-Tenant Authorization" />
+  <img src="./assets/icons/security/tenant-isolation.svg" width="64" height="64" alt="Tenant Isolation" title="Tenant Isolation" />
+  <img src="./assets/icons/security/api-security.svg" width="64" height="64" alt="API Security" title="API Security" />
+  <img src="./assets/icons/security/data-masking.svg" width="64" height="64" alt="Data Masking" title="Data Masking" />
+</p>
 
 `ASP.NET Core Identity` · `JWT` · `OAuth 2.0` · `RBAC` · `Multi-Tenant Authorization` · `Tenant Isolation` · `API Security` · `Data Masking`
 
-### Messaging & Integration
+<!-- 05.07 Messaging & Integration -->
 
-<div align="left">
-  <img
-    src="https://skillicons.dev/icons?i=rabbitmq&theme=dark"
-    alt="RabbitMQ"
-  />
-</div>
+### Messaging, Real-Time & Integration
+
+<p align="left">
+  <img src="./assets/icons/messaging/rabbitmq.svg" width="52" height="52" alt="RabbitMQ" title="RabbitMQ" />
+  <img src="./assets/icons/messaging/hangfire.svg" width="64" height="64" alt="Hangfire" title="Hangfire" />
+  <img src="./assets/icons/backend/signalr.svg" width="64" height="64" alt="SignalR" title="SignalR" />
+  <img src="./assets/icons/messaging/fcm.svg" width="64" height="64" alt="Firebase Cloud Messaging" title="Firebase Cloud Messaging" />
+  <img src="./assets/icons/messaging/webhooks.svg" width="64" height="64" alt="Webhooks" title="Webhooks" />
+  <img src="./assets/icons/messaging/meta-api.svg" width="64" height="64" alt="Meta APIs" title="Meta APIs" />
+  <img src="./assets/icons/messaging/integration.svg" width="64" height="64" alt="Third-Party Integrations" title="Third-Party Integrations" />
+</p>
 
 `RabbitMQ` · `Hangfire` · `SignalR` · `Firebase Cloud Messaging` · `Webhooks` · `Meta APIs` · `Third-Party Integrations`
 
+<!-- 05.08 Cloud & DevOps -->
+
 ### Cloud & DevOps
 
-<div align="left">
-  <img
-    src="https://skillicons.dev/icons?i=azure,docker,kubernetes,githubactions,git,github&theme=dark"
-    alt="Cloud and DevOps technologies"
-  />
-</div>
+<p align="left">
+  <img src="./assets/icons/devops/azure.svg" width="52" height="52" alt="Microsoft Azure" title="Microsoft Azure" />
+  <img src="./assets/icons/devops/azuredevops.svg" width="52" height="52" alt="Azure DevOps" title="Azure DevOps" />
+  <img src="./assets/icons/devops/azure-app-service.svg" width="52" height="52" alt="Azure App Service" title="Azure App Service" />
+  <img src="./assets/icons/devops/azure-pipelines.svg" width="52" height="52" alt="Azure Pipelines" title="Azure Pipelines" />
+  <img src="./assets/icons/devops/docker.svg" width="52" height="52" alt="Docker" title="Docker" />
+  <img src="./assets/icons/devops/kubernetes.svg" width="52" height="52" alt="Kubernetes" title="Kubernetes" />
+  <img src="./assets/icons/devops/githubactions.svg" width="52" height="52" alt="GitHub Actions" title="GitHub Actions" />
+  <img src="./assets/icons/devops/cicd.svg" width="52" height="52" alt="CI/CD" title="CI/CD" />
+  <img src="./assets/icons/devops/iis.svg" width="52" height="52" alt="IIS" title="IIS" />
+</p>
 
-`Azure App Service` · `Azure DevOps` · `Azure Pipelines` · `Docker` · `Kubernetes` · `GitHub Actions` · `CI/CD` · `IIS`
+`Microsoft Azure` · `Azure DevOps` · `Azure App Service` · `Azure Pipelines` · `Docker` · `Kubernetes` · `GitHub Actions` · `CI/CD` · `IIS`
+
+<!-- 05.09 Version Control -->
+
+### Version Control & Collaboration
+
+<p align="left">
+  <img src="./assets/icons/devops/git.svg" width="52" height="52" alt="Git" title="Git" />
+  <img src="./assets/icons/devops/github.svg" width="52" height="52" alt="GitHub" title="GitHub" />
+  <img src="./assets/icons/devops/azure-repos.svg" width="52" height="52" alt="Azure Repos" title="Azure Repos" />
+  <img src="./assets/icons/tools/jira.svg" width="52" height="52" alt="Jira" title="Jira" />
+  <img src="./assets/icons/tools/trello.svg" width="52" height="52" alt="Trello" title="Trello" />
+</p>
+
+`Git` · `GitHub` · `Azure Repos` · `Jira` · `Trello`
+
+<!-- 05.10 Testing & Software Quality -->
 
 ### Testing & Software Quality
 
+<p align="left">
+  <img src="./assets/icons/testing/unit-testing.svg" width="64" height="64" alt="Unit Testing" title="Unit Testing" />
+  <img src="./assets/icons/testing/integration-testing.svg" width="64" height="64" alt="Integration Testing" title="Integration Testing" />
+  <img src="./assets/icons/testing/automated-testing.svg" width="64" height="64" alt="Automated Testing" title="Automated Testing" />
+  <img src="./assets/icons/testing/regression-testing.svg" width="64" height="64" alt="Regression Testing" title="Regression Testing" />
+  <img src="./assets/icons/testing/security-testing.svg" width="64" height="64" alt="Security Testing" title="Security Testing" />
+  <img src="./assets/icons/testing/debugging.svg" width="64" height="64" alt="Debugging" title="Debugging" />
+  <img src="./assets/icons/testing/code-review.svg" width="64" height="64" alt="Code Reviews" title="Code Reviews" />
+</p>
+
 `Unit Testing` · `Integration Testing` · `Automated Testing` · `Regression Testing` · `Security Testing` · `Debugging` · `Code Reviews`
 
-### Development Tools & Business Applications
+<!-- 05.11 Development Tools -->
 
-<div align="left">
-  <img
-    src="https://skillicons.dev/icons?i=visualstudio,vscode,postman&theme=dark"
-    alt="Development tools"
-  />
-</div>
+### Development Tools
 
-`Visual Studio` · `Visual Studio Code` · `Postman` · `Git` · `GitHub` · `Azure Repos` · `Jira` · `Trello` · `Power BI` · `Dynamics 365`
+<p align="left">
+  <img src="./assets/icons/tools/visualstudio.svg" width="52" height="52" alt="Visual Studio" title="Visual Studio" />
+  <img src="./assets/icons/tools/vscode.svg" width="52" height="52" alt="Visual Studio Code" title="Visual Studio Code" />
+  <img src="./assets/icons/tools/postman.svg" width="52" height="52" alt="Postman" title="Postman" />
+</p>
+
+`Visual Studio` · `Visual Studio Code` · `Postman`
+
+<!-- 05.12 Business Applications -->
+
+### Business Intelligence & CRM
+
+<p align="left">
+  <img src="./assets/icons/business/powerbi.svg" width="64" height="64" alt="Microsoft Power BI" title="Microsoft Power BI" />
+  <img src="./assets/icons/business/dynamics365.svg" width="64" height="64" alt="Microsoft Dynamics 365" title="Microsoft Dynamics 365" />
+</p>
+
+`Microsoft Power BI` · `Microsoft Dynamics 365`
 
 ---
 
@@ -277,7 +451,16 @@ I value clear architectural boundaries, explicit business rules, meaningful abst
 
 A personal engineering portfolio presenting my professional experience, technical projects, engineering practices, and continuous learning journey.
 
-**Technologies:** `Angular` · `TypeScript` · `SCSS` · `Vercel`
+**Technology Stack**
+
+<p align="left">
+  <img src="./assets/icons/frontend/angular.svg" width="42" height="42" alt="Angular" title="Angular" />
+  <img src="./assets/icons/languages/typescript.svg" width="42" height="42" alt="TypeScript" title="TypeScript" />
+  <img src="./assets/icons/frontend/sass.svg" width="42" height="42" alt="SCSS" title="SCSS" />
+  <img src="./assets/icons/social/vercel.svg" width="42" height="42" alt="Vercel" title="Vercel" />
+</p>
+
+`Angular` · `TypeScript` · `SCSS` · `Vercel`
 
 [Visit Portfolio](https://my-engineering-journey.vercel.app/) · [Source Code](https://github.com/MinaNasser/Portfolio-website)
 
@@ -285,24 +468,53 @@ A personal engineering portfolio presenting my professional experience, technica
 
 An e-commerce and loyalty rewards platform designed around purchase, recycling, and donation reward workflows.
 
+**Key Features**
+
 - E-commerce and loyalty management.
 - Reward-based business workflows.
 - Modular backend architecture.
 - Relational database design and API integration.
 
-**Technologies:** `ASP.NET MVC` · `Web API` · `Angular` · `SQL Server` · `Entity Framework Core` · `Clean Architecture` · `CQRS`
+**Technology Stack**
+
+<p align="left">
+  <img src="./assets/icons/backend/aspnetmvc.svg" width="42" height="42" alt="ASP.NET MVC" title="ASP.NET MVC" />
+  <img src="./assets/icons/backend/webapi.svg" width="42" height="42" alt="Web API" title="Web API" />
+  <img src="./assets/icons/frontend/angular.svg" width="42" height="42" alt="Angular" title="Angular" />
+  <img src="./assets/icons/databases/sqlserver.svg" width="42" height="42" alt="SQL Server" title="SQL Server" />
+  <img src="./assets/icons/databases/efcore.svg" width="42" height="42" alt="Entity Framework Core" title="Entity Framework Core" />
+  <img src="./assets/icons/architecture/clean-architecture.svg" width="42" height="42" alt="Clean Architecture" title="Clean Architecture" />
+  <img src="./assets/icons/architecture/cqrs.svg" width="42" height="42" alt="CQRS" title="CQRS" />
+</p>
+
+`ASP.NET MVC` · `Web API` · `Angular` · `SQL Server` · `Entity Framework Core` · `Clean Architecture` · `CQRS`
 
 ### Dorak — Queue Management System
 
 A queue management system designed to organize service queues and provide real-time updates.
 
-**Technologies:** `.NET` · `SignalR`
+**Technology Stack**
+
+<p align="left">
+  <img src="./assets/icons/backend/dotnet.svg" width="42" height="42" alt=".NET" title=".NET" />
+  <img src="./assets/icons/backend/signalr.svg" width="42" height="42" alt="SignalR" title="SignalR" />
+</p>
+
+`.NET` · `SignalR`
 
 ### AI-Powered Hieroglyphic Translation Platform
 
 A graduation project exploring the use of artificial intelligence and natural language processing to support ancient Egyptian hieroglyphic translation.
 
-**Technologies:** `Machine Learning` · `NLP` · `Flutter` · `Dart` · `Firebase`
+**Technology Stack**
+
+<p align="left">
+  <img src="./assets/icons/frontend/flutter.svg" width="42" height="42" alt="Flutter" title="Flutter" />
+  <img src="./assets/icons/languages/dart.svg" width="42" height="42" alt="Dart" title="Dart" />
+  <img src="./assets/icons/databases/firebase.svg" width="42" height="42" alt="Firebase" title="Firebase" />
+</p>
+
+`Machine Learning` · `NLP` · `Flutter` · `Dart` · `Firebase`
 
 **Graduation Project Grade:** Excellent (A)
 
@@ -364,6 +576,13 @@ I maintain technical notes and learning resources to document engineering concep
 
 <!-- =========================================================
      09. GITHUB STATISTICS
+
+     Migration Status:
+     Existing statistics providers are retained until the
+     custom Statistics Engine successfully publishes its
+     first complete set of SVG assets.
+
+     Future Publish Branch: statistics
      ========================================================= -->
 
 ## GitHub Statistics
@@ -434,22 +653,34 @@ I am interested in connecting with software engineers, technology professionals,
 
   <a href="https://my-engineering-journey.vercel.app/">
     <img
-      src="https://img.shields.io/badge/Portfolio-047857?style=for-the-badge&logo=vercel&logoColor=white"
+      src="./assets/icons/social/portfolio-badge.svg"
       alt="Portfolio"
+      height="46"
     />
   </a>
   <a href="https://www.linkedin.com/in/mina-nasser-al5al/">
     <img
-      src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white"
+      src="./assets/icons/social/linkedin-badge.svg"
       alt="LinkedIn"
+      height="46"
     />
   </a>
   <a href="mailto:minanasser82018@gmail.com">
     <img
-      src="https://img.shields.io/badge/Email-EA4335?style=for-the-badge&logo=gmail&logoColor=white"
+      src="./assets/icons/social/email-badge.svg"
       alt="Email"
+      height="46"
     />
   </a>
+
+  <br/>
+  <br/>
+
+<strong>Engineering with purpose.</strong>
+
+  <br/>
+
+Building reliable software for the long term.
 
   <br/>
   <br/>
