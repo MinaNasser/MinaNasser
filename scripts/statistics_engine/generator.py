@@ -1,13 +1,16 @@
-
 """
 Statistics Generator.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
+Version: 1.0.1
 
 Responsibilities:
 - Statistics generation orchestration
 - GitHub data retrieval
+- Authentication validation
+- API rate limit validation
+- Repository progress diagnostics
 - Analytics processing
 - SVG rendering
 - Asset validation
@@ -18,9 +21,11 @@ Responsibilities:
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
 
@@ -31,13 +36,18 @@ from .config import (
 
 from .github_client import (
     GitHubClient,
+    GitHubAPIError,
     GitHubAuthenticationError,
     GitHubRateLimitError,
+    GitHubResponseError,
 )
 
 from .analytics import StatisticsAnalytics
 
-from .models import StatisticsSnapshot
+from .models import (
+    RepositoryStatistics,
+    StatisticsSnapshot,
+)
 
 from .svg_renderer import SVGRenderer
 
@@ -132,6 +142,12 @@ class StatisticsGenerator:
         required_requests: int,
     ) -> None:
 
+        if required_requests < 0:
+
+            raise ValueError(
+                "Required API requests cannot be negative."
+            )
+
         response = self.client.get_rate_limit()
 
         resources = response.get(
@@ -139,16 +155,40 @@ class StatisticsGenerator:
             {},
         )
 
+        if not isinstance(resources, dict):
+
+            raise GitHubResponseError(
+                "Invalid GitHub rate limit resources."
+            )
+
         core = resources.get(
             "core",
             {},
         )
 
+        if not isinstance(core, dict):
+
+            raise GitHubResponseError(
+                "Invalid GitHub REST rate limit data."
+            )
+
         remaining = core.get(
             "remaining"
         )
 
-        if not isinstance(remaining, int):
+        limit = core.get(
+            "limit"
+        )
+
+        reset_timestamp = core.get(
+            "reset"
+        )
+
+        if (
+            not isinstance(remaining, int)
+            or isinstance(remaining, bool)
+            or remaining < 0
+        ):
 
             raise GitHubRateLimitError(
                 "Unable to determine API rate limit."
@@ -159,6 +199,53 @@ class StatisticsGenerator:
             f"{remaining:,}"
         )
 
+        if (
+            isinstance(limit, int)
+            and not isinstance(limit, bool)
+            and limit > 0
+        ):
+
+            self.log(
+                f"REST API request limit: "
+                f"{limit:,}"
+            )
+
+        self.log(
+            f"Estimated REST requests required: "
+            f"{required_requests:,}"
+        )
+
+        if (
+            isinstance(reset_timestamp, int)
+            and not isinstance(reset_timestamp, bool)
+            and reset_timestamp > 0
+        ):
+
+            try:
+
+                reset_at = datetime.fromtimestamp(
+                    reset_timestamp,
+                    tz=timezone.utc,
+                )
+
+            except (
+                ValueError,
+                OverflowError,
+                OSError,
+            ):
+
+                self.log(
+                    "Invalid REST rate limit reset timestamp.",
+                    "WARNING",
+                )
+
+            else:
+
+                self.log(
+                    "REST API rate limit resets at: "
+                    f"{reset_at:%Y-%m-%d %H:%M:%S} UTC"
+                )
+
         if remaining < required_requests:
 
             raise GitHubRateLimitError(
@@ -167,13 +254,18 @@ class StatisticsGenerator:
                 f"remaining: {remaining}."
             )
 
+        self.log(
+            "REST API rate limit validation passed.",
+            "SUCCESS",
+        )
+
     # =====================================================
-    # 06. Fetch Statistics
+    # 06. Fetch GitHub User
     # =====================================================
 
-    def fetch_snapshot(self) -> StatisticsSnapshot:
+    def fetch_user(self):
 
-        self.validate_authentication()
+        started_at = perf_counter()
 
         self.log(
             f"Fetching GitHub user: "
@@ -187,14 +279,31 @@ class StatisticsGenerator:
             != self.settings.username.casefold()
         ):
 
-            raise ValueError(
+            raise GitHubResponseError(
                 "GitHub account mismatch."
             )
 
+        elapsed = (
+            perf_counter() - started_at
+        )
+
         self.log(
-            f"Connected to @{user.username}",
+            f"Connected to @{user.username} "
+            f"({elapsed:.2f}s)",
             "SUCCESS",
         )
+
+        return user
+
+    # =====================================================
+    # 07. Fetch Repository Metadata
+    # =====================================================
+
+    def fetch_repositories(
+        self,
+    ) -> tuple[RepositoryStatistics, ...]:
+
+        started_at = perf_counter()
 
         self.log(
             "Fetching public repository metadata."
@@ -204,51 +313,184 @@ class StatisticsGenerator:
             include_languages=False
         )
 
+        elapsed = (
+            perf_counter() - started_at
+        )
+
         self.log(
             f"Eligible repositories: "
             f"{len(repositories)}"
         )
 
-        # Reserve requests for language metadata
-        # and a small safety margin.
-
-        required_requests = len(repositories) + 5
-
-        self.validate_rate_limit(
-            required_requests
+        self.log(
+            f"Repository metadata retrieved "
+            f"in {elapsed:.2f}s.",
+            "SUCCESS",
         )
+
+        return repositories
+
+    # =====================================================
+    # 08. Fetch Repository Language Statistics
+    # =====================================================
+
+    def enrich_repositories(
+        self,
+        repositories: tuple[RepositoryStatistics, ...],
+    ) -> tuple[RepositoryStatistics, ...]:
+
+        started_at = perf_counter()
+
+        total_repositories = len(
+            repositories
+        )
+
+        if total_repositories == 0:
+
+            self.log(
+                "No eligible repositories found.",
+                "WARNING",
+            )
+
+            return ()
 
         self.log(
             "Fetching repository language statistics."
         )
 
-        from dataclasses import replace
+        self.log(
+            f"Repositories to process: "
+            f"{total_repositories}"
+        )
 
-        enriched_repositories = []
+        self.log(
+            f"Request interval: "
+            f"{self.settings.request_interval:.2f}s"
+        )
+
+        enriched_repositories: list[
+            RepositoryStatistics
+        ] = []
 
         for index, repository in enumerate(
             repositories,
             start=1,
         ):
 
-            languages = (
-                self.client.get_repository_languages(
-                    repository.full_name
-                )
+            repository_started_at = (
+                perf_counter()
             )
+
+            self.log(
+                f"[{index}/{total_repositories}] "
+                f"Fetching languages: "
+                f"{repository.full_name}"
+            )
+
+            try:
+
+                languages = (
+                    self.client.get_repository_languages(
+                        repository.full_name
+                    )
+                )
+
+            except GitHubAPIError:
+
+                self.log(
+                    f"[{index}/{total_repositories}] "
+                    "Repository language retrieval failed: "
+                    f"{repository.full_name}",
+                    "ERROR",
+                )
+
+                self.log(
+                    f"Successfully processed repositories: "
+                    f"{len(enriched_repositories)}/"
+                    f"{total_repositories}",
+                    "ERROR",
+                )
+
+                self.log(
+                    "Statistics generation aborted. "
+                    "Incomplete repository statistics "
+                    "will not be published.",
+                    "ERROR",
+                )
+
+                # Preserve the original exception type
+                # and GitHub Client diagnostics.
+
+                raise
 
             enriched_repositories.append(
 
                 replace(
+
                     repository,
+
                     languages=languages,
                 )
             )
 
-            self.log(
-                f"Repository metadata processed: "
-                f"{index}/{len(repositories)}"
+            repository_elapsed = (
+
+                perf_counter()
+                - repository_started_at
             )
+
+            progress = (
+
+                index
+                / total_repositories
+                * 100
+            )
+
+            self.log(
+
+                f"[{index}/{total_repositories}] "
+                f"Processed: {repository.full_name} | "
+                f"Languages: {len(languages)} | "
+                f"Progress: {progress:.1f}% | "
+                f"Duration: {repository_elapsed:.2f}s",
+
+                "SUCCESS",
+            )
+
+        if (
+            len(enriched_repositories)
+            != total_repositories
+        ):
+
+            raise GitHubResponseError(
+                "Repository statistics are incomplete."
+            )
+
+        elapsed = (
+            perf_counter() - started_at
+        )
+
+        self.log(
+
+            f"Repository language statistics completed. "
+            f"Processed: {len(enriched_repositories)}/"
+            f"{total_repositories} | "
+            f"Duration: {elapsed:.2f}s",
+
+            "SUCCESS",
+        )
+
+        return tuple(
+            enriched_repositories
+        )
+
+    # =====================================================
+    # 09. Fetch Contribution Statistics
+    # =====================================================
+
+    def fetch_contributions(self):
+
+        started_at = perf_counter()
 
         self.log(
             "Fetching contribution statistics."
@@ -258,11 +500,19 @@ class StatisticsGenerator:
         # Reject a run that crosses UTC midnight
         # during contribution retrieval.
 
-        from datetime import datetime, timezone
-
         end_date = datetime.now(
             timezone.utc
         ).date()
+
+        self.log(
+            f"Contribution period: "
+            f"{self.settings.contribution_days} days"
+        )
+
+        self.log(
+            f"Contribution calendar end date: "
+            f"{end_date.isoformat()}"
+        )
 
         contributions = (
             self.client.get_contributions()
@@ -272,55 +522,144 @@ class StatisticsGenerator:
             timezone.utc
         ).date() != end_date:
 
-            raise RuntimeError(
+            raise GitHubResponseError(
                 "UTC date changed during contribution "
                 "retrieval. Please retry generation."
             )
 
         if contributions is None:
 
-            raise RuntimeError(
+            raise GitHubResponseError(
                 "Contribution statistics are unavailable."
             )
 
+        elapsed = (
+            perf_counter() - started_at
+        )
+
+        self.log(
+
+            f"Contribution statistics retrieved "
+            f"in {elapsed:.2f}s.",
+
+            "SUCCESS",
+        )
+
+        return contributions, end_date
+
+    # =====================================================
+    # 10. Fetch Statistics Snapshot
+    # =====================================================
+
+    def fetch_snapshot(self) -> StatisticsSnapshot:
+
+        started_at = perf_counter()
+
+        self.validate_authentication()
+
+        # Step 01 — GitHub user profile.
+
+        user = self.fetch_user()
+
+        # Step 02 — Public repository metadata.
+
+        repositories = self.fetch_repositories()
+
+        # Step 03 — Validate remaining REST API quota.
+        #
+        # Reserve requests for repository languages
+        # and a small safety margin.
+
+        required_requests = (
+
+            len(repositories) + 5
+        )
+
+        self.validate_rate_limit(
+            required_requests
+        )
+
+        # Step 04 — Repository language statistics.
+
+        enriched_repositories = (
+
+            self.enrich_repositories(
+                repositories
+            )
+        )
+
+        # Step 05 — Contribution statistics.
+
+        contributions, end_date = (
+
+            self.fetch_contributions()
+        )
+
+        # Step 06 — Analytics processing.
+
         self.log(
             "Processing statistics snapshot."
+        )
+
+        analytics_started_at = (
+            perf_counter()
         )
 
         snapshot = self.analytics.create_snapshot(
 
             user=user,
 
-            repositories=tuple(
-                enriched_repositories
-            ),
+            repositories=enriched_repositories,
 
             contributions=contributions,
 
             end_date=end_date,
         )
 
+        # Step 07 — Snapshot validation.
+
         if snapshot.calendar is None:
 
-            raise RuntimeError(
+            raise GitHubResponseError(
                 "Contribution calendar is unavailable."
             )
 
         if snapshot.streak is None:
 
-            raise RuntimeError(
+            raise GitHubResponseError(
                 "Contribution streak is unavailable."
             )
 
+        analytics_elapsed = (
+
+            perf_counter()
+            - analytics_started_at
+        )
+
         self.log(
-            "Statistics snapshot created.",
+
+            f"Statistics snapshot created "
+            f"in {analytics_elapsed:.2f}s.",
+
+            "SUCCESS",
+        )
+
+        elapsed = (
+            perf_counter() - started_at
+        )
+
+        self.log(
+
+            f"Data retrieval and analytics completed "
+            f"in {elapsed:.2f}s.",
+
             "SUCCESS",
         )
 
         return snapshot
 
     # =====================================================
-    # 07. Expected Asset Names
+    # 11. Expected Asset Names
     # =====================================================
 
     def expected_asset_names(self) -> set[str]:
@@ -335,7 +674,7 @@ class StatisticsGenerator:
         }
 
     # =====================================================
-    # 08. Render Statistics
+    # 12. Render Statistics
     # =====================================================
 
     def render_assets(
@@ -343,9 +682,19 @@ class StatisticsGenerator:
         snapshot: StatisticsSnapshot,
     ) -> dict[str, str]:
 
+        started_at = perf_counter()
+
         assets: dict[str, str] = {}
 
+        self.log(
+            "Starting SVG rendering."
+        )
+
         for theme in self.settings.themes:
+
+            theme_started_at = (
+                perf_counter()
+            )
 
             self.log(
                 f"Rendering {theme} theme."
@@ -358,6 +707,7 @@ class StatisticsGenerator:
             )
 
             duplicate_names = (
+
                 assets.keys()
                 & rendered.keys()
             )
@@ -365,17 +715,48 @@ class StatisticsGenerator:
             if duplicate_names:
 
                 raise ValueError(
-                    "Duplicate SVG asset names."
+
+                    "Duplicate SVG asset names: "
+
+                    f"{sorted(duplicate_names)}"
                 )
 
             assets.update(rendered)
 
+            theme_elapsed = (
+
+                perf_counter()
+                - theme_started_at
+            )
+
+            self.log(
+
+                f"Rendered {theme} theme | "
+                f"Assets: {len(rendered)} | "
+                f"Duration: {theme_elapsed:.2f}s",
+
+                "SUCCESS",
+            )
+
         self.validate_assets(assets)
+
+        elapsed = (
+            perf_counter() - started_at
+        )
+
+        self.log(
+
+            f"SVG rendering completed | "
+            f"Assets: {len(assets)} | "
+            f"Duration: {elapsed:.2f}s",
+
+            "SUCCESS",
+        )
 
         return assets
 
     # =====================================================
-    # 09. Asset Validation
+    # 13. Asset Validation
     # =====================================================
 
     def validate_assets(
@@ -394,6 +775,7 @@ class StatisticsGenerator:
             unexpected = actual - expected
 
             raise ValueError(
+
                 f"Invalid asset collection. "
                 f"Missing: {sorted(missing)}. "
                 f"Unexpected: {sorted(unexpected)}."
@@ -410,12 +792,14 @@ class StatisticsGenerator:
             SVGRenderer.validate(svg)
 
             self.log(
+
                 f"Validated {filename}",
+
                 "SUCCESS",
             )
 
     # =====================================================
-    # 10. Publish Assets
+    # 14. Publish Assets
     # =====================================================
 
     def publish_assets(
@@ -423,15 +807,22 @@ class StatisticsGenerator:
         assets: dict[str, str],
     ) -> tuple[Path, ...]:
 
+        started_at = perf_counter()
+
         self.validate_assets(assets)
 
         self.settings.ensure_directories()
 
         output_directory = (
+
             self.settings.output_directory
         )
 
         generated_files: list[Path] = []
+
+        self.log(
+            "Starting safe local asset publishing."
+        )
 
         with tempfile.TemporaryDirectory(
 
@@ -446,17 +837,25 @@ class StatisticsGenerator:
             )
 
             backup_directory = (
+
                 staging_directory / "backup"
             )
 
             backup_directory.mkdir()
 
+            # ---------------------------------------------
             # Stage and validate every SVG before
             # replacing any existing asset.
+            # ---------------------------------------------
+
+            self.log(
+                "Staging generated SVG assets."
+            )
 
             for filename, svg in assets.items():
 
                 staged_file = (
+
                     staging_directory / filename
                 )
 
@@ -476,13 +875,23 @@ class StatisticsGenerator:
                     )
                 )
 
-            # Back up the current statistics.
+            self.log(
 
-            import shutil
+                f"Staged {len(assets)} SVG assets.",
+
+                "SUCCESS",
+            )
+
+            # ---------------------------------------------
+            # Back up the current statistics.
+            # ---------------------------------------------
+
+            backup_count = 0
 
             for filename in assets:
 
                 destination = (
+
                     output_directory / filename
                 )
 
@@ -495,22 +904,38 @@ class StatisticsGenerator:
                         backup_directory / filename,
                     )
 
+                    backup_count += 1
+
+            self.log(
+
+                f"Existing assets backed up: "
+                f"{backup_count}"
+            )
+
             replaced_files: list[Path] = []
+
+            # ---------------------------------------------
+            # Replace staged assets.
+            # ---------------------------------------------
 
             try:
 
                 for filename in sorted(assets):
 
                     source = (
+
                         staging_directory / filename
                     )
 
                     destination = (
+
                         output_directory / filename
                     )
 
                     os.replace(
+
                         source,
+
                         destination,
                     )
 
@@ -524,6 +949,14 @@ class StatisticsGenerator:
 
             except Exception:
 
+                self.log(
+
+                    "Asset publishing failed. "
+                    "Restoring previously replaced assets.",
+
+                    "ERROR",
+                )
+
                 # Restore previously replaced files.
 
                 for destination in reversed(
@@ -531,6 +964,7 @@ class StatisticsGenerator:
                 ):
 
                     backup = (
+
                         backup_directory
                         / destination.name
                     )
@@ -538,7 +972,9 @@ class StatisticsGenerator:
                     if backup.exists():
 
                         os.replace(
+
                             backup,
+
                             destination,
                         )
 
@@ -548,19 +984,44 @@ class StatisticsGenerator:
                             missing_ok=True
                         )
 
+                self.log(
+
+                    "Asset rollback completed.",
+
+                    "WARNING",
+                )
+
                 raise
 
         for path in generated_files:
 
             self.log(
+
                 f"Published {path.name}",
+
                 "SUCCESS",
             )
 
-        return tuple(generated_files)
+        elapsed = (
+
+            perf_counter() - started_at
+        )
+
+        self.log(
+
+            f"Local asset publishing completed | "
+            f"Files: {len(generated_files)} | "
+            f"Duration: {elapsed:.2f}s",
+
+            "SUCCESS",
+        )
+
+        return tuple(
+            generated_files
+        )
 
     # =====================================================
-    # 11. Generate From Snapshot
+    # 15. Generate From Snapshot
     # =====================================================
 
     def generate_from_snapshot(
@@ -571,7 +1032,9 @@ class StatisticsGenerator:
         started_at = perf_counter()
 
         if (
+
             snapshot.user.username.casefold()
+
             != self.settings.username.casefold()
         ):
 
@@ -594,12 +1057,14 @@ class StatisticsGenerator:
             generated_files=generated_files,
 
             elapsed_seconds=(
-                perf_counter() - started_at
+
+                perf_counter()
+                - started_at
             ),
         )
 
     # =====================================================
-    # 12. Full Generation
+    # 16. Full Generation
     # =====================================================
 
     def generate(self) -> GenerationResult:
@@ -610,10 +1075,39 @@ class StatisticsGenerator:
             "Starting statistics generation."
         )
 
-        snapshot = self.fetch_snapshot()
+        try:
+
+            snapshot = self.fetch_snapshot()
+
+        except Exception:
+
+            self.log(
+
+                "Statistics data retrieval failed. "
+                "No SVG assets were replaced.",
+
+                "ERROR",
+            )
+
+            raise
 
         result = self.generate_from_snapshot(
             snapshot
+        )
+
+        elapsed = (
+
+            perf_counter() - started_at
+        )
+
+        self.log(
+
+            f"Statistics generation completed | "
+            f"Files: {result.total_files} | "
+            f"Size: {result.total_bytes:,} bytes | "
+            f"Duration: {elapsed:.2f}s",
+
+            "SUCCESS",
         )
 
         return GenerationResult(
@@ -622,7 +1116,5 @@ class StatisticsGenerator:
 
             generated_files=result.generated_files,
 
-            elapsed_seconds=(
-                perf_counter() - started_at
-            ),
+            elapsed_seconds=elapsed,
         )

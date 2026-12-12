@@ -1,18 +1,23 @@
-
 # =========================================================
 # My Engineering Journey
 # GitHub Statistics Automation
 #
 # Author: Mina Nasser Enjilizy
+# Version: 1.0.1
 #
 # Responsibilities:
+# - Validate Python source code
+# - Execute automated regression tests
+# - Verify GitHub API connectivity
 # - Fetch GitHub statistics
 # - Generate custom SVG assets
 # - Validate generated files
 # - Publish statistics to a dedicated branch
+# - Generate execution summaries
 # =========================================================
 
 name: Generate GitHub Statistics
+
 
 # =========================================================
 # 01. Workflow Triggers
@@ -35,16 +40,28 @@ on:
     paths:
       - "scripts/generate-statistics.py"
       - "scripts/statistics_engine/**"
+      - "tests/**"
+      - ".github/workflows/statistics.yml"
+
+  pull_request:
+
+    branches:
+      - main
+
+    paths:
+      - "scripts/generate-statistics.py"
+      - "scripts/statistics_engine/**"
+      - "tests/**"
       - ".github/workflows/statistics.yml"
 
 
 # =========================================================
-# 02. Workflow Permissions
+# 02. Default Workflow Permissions
 # =========================================================
 
 permissions:
 
-  contents: write
+  contents: read
 
 
 # =========================================================
@@ -53,7 +70,7 @@ permissions:
 
 concurrency:
 
-  group: github-profile-statistics
+  group: github-profile-statistics-${{ github.ref }}
 
   cancel-in-progress: false
 
@@ -76,20 +93,22 @@ env:
 
 
 # =========================================================
-# 05. Statistics Generation Job
+# 05. Quality Gate
 # =========================================================
 
 jobs:
 
-  generate-statistics:
+  quality-gate:
 
-    name: Generate and Publish Statistics
-
-    if: github.ref == 'refs/heads/main'
+    name: Validate Statistics Engine
 
     runs-on: ubuntu-latest
 
-    timeout-minutes: 15
+    timeout-minutes: 5
+
+    permissions:
+
+      contents: read
 
     steps:
 
@@ -142,16 +161,186 @@ jobs:
 
         run: |
 
-          python -m compileall -q scripts/statistics_engine
+          python -m compileall -q scripts tests
 
           python -m py_compile scripts/generate-statistics.py
 
 
       # ---------------------------------------------------
-      # 05. Verify GitHub API Connection
+      # 05. Validate Engine Configuration
+      # ---------------------------------------------------
+
+      - name: Validate Statistics Configuration
+
+        shell: bash
+
+        run: |
+
+          python - <<'PYTHON'
+
+          import sys
+
+          sys.path.insert(0, "scripts")
+
+          from statistics_engine.config import get_settings
+          from statistics_engine.generator import StatisticsGenerator
+
+          settings = get_settings()
+
+          settings.validate()
+
+          generator = StatisticsGenerator(settings)
+
+          expected_assets = generator.expected_asset_names()
+
+          assert len(expected_assets) == 8, (
+              "Expected exactly eight statistics assets."
+          )
+
+          print("[SUCCESS] Statistics configuration validated.")
+          print(f"Username: {settings.username}")
+          print(f"Themes: {', '.join(settings.themes)}")
+          print(f"Request interval: {settings.request_interval}s")
+          print(f"Maximum retries: {settings.max_retries}")
+          print(f"Expected SVG assets: {len(expected_assets)}")
+
+          PYTHON
+
+
+      # ---------------------------------------------------
+      # 06. Execute Automated Regression Tests
+      # ---------------------------------------------------
+
+      - name: Run Automated Regression Tests
+
+        run: |
+
+          python -m unittest discover -s tests -v
+
+
+      # ---------------------------------------------------
+      # 07. Quality Gate Success Summary
+      # ---------------------------------------------------
+
+      - name: Generate Quality Gate Summary
+
+        if: success()
+
+        shell: bash
+
+        run: |
+
+          {
+            echo "## Statistics Engine Quality Gate"
+            echo ""
+            echo "| Validation | Status |"
+            echo "|---|---|"
+            echo "| Python Environment | Passed |"
+            echo "| Source Compilation | Passed |"
+            echo "| Configuration Validation | Passed |"
+            echo "| Automated Regression Tests | Passed |"
+            echo ""
+            echo "The statistics engine passed the quality gate."
+
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
+      # ---------------------------------------------------
+      # 08. Quality Gate Failure Summary
+      # ---------------------------------------------------
+
+      - name: Generate Quality Gate Failure Summary
+
+        if: failure()
+
+        shell: bash
+
+        run: |
+
+          {
+            echo "## Statistics Engine Quality Gate Failed"
+            echo ""
+            echo "One or more validation steps failed."
+            echo ""
+            echo "Statistics generation and publishing are blocked."
+            echo ""
+            echo "Review the failed validation step before retrying."
+
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
+  # =======================================================
+  # 06. Statistics Generation and Publishing Job
+  # =======================================================
+
+  generate-statistics:
+
+    name: Generate and Publish Statistics
+
+    needs:
+
+      - quality-gate
+
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
+    permissions:
+
+      contents: write
+
+    steps:
+
+      # ---------------------------------------------------
+      # 01. Checkout Repository
+      # ---------------------------------------------------
+
+      - name: Checkout Repository
+
+        uses: actions/checkout@v4
+
+        with:
+
+          fetch-depth: 1
+
+          persist-credentials: false
+
+
+      # ---------------------------------------------------
+      # 02. Configure Python
+      # ---------------------------------------------------
+
+      - name: Setup Python
+
+        uses: actions/setup-python@v5
+
+        with:
+
+          python-version: ${{ env.PYTHON_VERSION }}
+
+
+      # ---------------------------------------------------
+      # 03. Verify Python Environment
+      # ---------------------------------------------------
+
+      - name: Verify Python Environment
+
+        run: |
+
+          python --version
+
+          python scripts/generate-statistics.py --version
+
+
+      # ---------------------------------------------------
+      # 04. Verify GitHub API Connection
       # ---------------------------------------------------
 
       - name: Verify GitHub API Connection
+
+        timeout-minutes: 4
 
         env:
 
@@ -163,10 +352,12 @@ jobs:
 
 
       # ---------------------------------------------------
-      # 06. Generate Statistics
+      # 05. Generate Statistics
       # ---------------------------------------------------
 
       - name: Generate Statistics SVG Assets
+
+        timeout-minutes: 10
 
         env:
 
@@ -178,7 +369,7 @@ jobs:
 
 
       # ---------------------------------------------------
-      # 07. Validate Generated Assets
+      # 06. Validate Generated Assets
       # ---------------------------------------------------
 
       - name: Validate Generated SVG Assets
@@ -189,10 +380,20 @@ jobs:
 
           python - <<'PYTHON'
 
+          import os
+
           from pathlib import Path
           from xml.etree import ElementTree
 
-          directory = Path("assets/statistics")
+          directory = Path(
+              os.environ["STATISTICS_DIRECTORY"]
+          )
+
+          if not directory.is_dir():
+
+              raise RuntimeError(
+                  f"Statistics directory not found: {directory}"
+              )
 
           themes = (
               "dark",
@@ -215,9 +416,11 @@ jobs:
           actual = {
               path.name
               for path in directory.glob("*.svg")
+              if path.is_file()
           }
 
           missing = expected - actual
+
           unexpected = actual - expected
 
           if missing or unexpected:
@@ -266,15 +469,18 @@ jobs:
               )
 
           print()
+
           print(f"Generated SVGs: {len(expected)}")
+
           print(f"Total Size: {total_bytes:,} bytes")
-          print("All statistics assets validated.")
+
+          print("[SUCCESS] All statistics assets validated.")
 
           PYTHON
 
 
       # ---------------------------------------------------
-      # 08. Publish Statistics
+      # 07. Publish Statistics
       # ---------------------------------------------------
 
       - name: Publish Statistics Assets
@@ -303,7 +509,7 @@ jobs:
 
 
       # ---------------------------------------------------
-      # 09. Workflow Summary
+      # 08. Workflow Success Summary
       # ---------------------------------------------------
 
       - name: Generate Workflow Summary
@@ -314,13 +520,20 @@ jobs:
 
         run: |
 
+          ENGINE_VERSION=$(python scripts/generate-statistics.py --version)
+
           {
             echo "## GitHub Statistics Generation"
             echo ""
             echo "| Property | Value |"
             echo "|---|---|"
             echo "| Account | ${GITHUB_USERNAME} |"
+            echo "| Engine | ${ENGINE_VERSION} |"
             echo "| Python | ${PYTHON_VERSION} |"
+            echo "| Quality Gate | Passed |"
+            echo "| Regression Tests | Passed |"
+            echo "| REST API | Verified |"
+            echo "| GraphQL API | Verified |"
             echo "| Themes | Dark / Light |"
             echo "| Generated Assets | 8 |"
             echo "| Publish Branch | statistics |"
@@ -329,15 +542,22 @@ jobs:
             echo "### Generated SVG Assets"
             echo ""
 
-            for file in assets/statistics/*.svg; do
+            for file in "${STATISTICS_DIRECTORY}"/*.svg; do
+
               echo "- $(basename "$file")"
+
             done
+
+            echo ""
+            echo "### Published Statistics"
+            echo ""
+            echo "[Statistics Branch](https://github.com/${GITHUB_REPOSITORY}/tree/statistics)"
 
           } >> "$GITHUB_STEP_SUMMARY"
 
 
       # ---------------------------------------------------
-      # 10. Failure Summary
+      # 09. Workflow Failure Summary
       # ---------------------------------------------------
 
       - name: Generate Failure Summary
@@ -351,9 +571,20 @@ jobs:
           {
             echo "## Statistics Generation Failed"
             echo ""
-            echo "One or more workflow steps failed."
+            echo "One or more generation or publishing steps failed."
             echo ""
-            echo "Review the workflow logs for details."
+            echo "### Diagnostic Checklist"
+            echo ""
+            echo "- Review the failing API endpoint."
+            echo "- Check the HTTP status code."
+            echo "- Review GitHub request identifiers."
+            echo "- Verify authentication and permissions."
+            echo "- Check primary and secondary rate limits."
+            echo "- Review retry attempts and waiting periods."
+            echo "- Verify SVG validation results."
             echo ""
             echo "Publishing is skipped if generation or validation fails."
+            echo ""
+            echo "No incomplete statistics should be published."
+
           } >> "$GITHUB_STEP_SUMMARY"
