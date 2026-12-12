@@ -577,20 +577,25 @@ I maintain technical notes and learning resources to document engineering concep
 <!-- =========================================================
      09. GITHUB STATISTICS
 
-     Provider: Custom Statistics Engine
      Project: My Engineering Journey
+     Provider: Custom GitHub Statistics Engine
+     Version: 1.0.2
      Publish Branch: statistics
 
      Features:
-     - Automated daily updates
-     - Dark & light theme support
+     - Automated daily generation
+     - Native dark and light themes
      - Repository coverage reporting
+     - Account-wide contribution statistics
      - Self-hosted SVG assets
+     - Independent statistics publishing
      ========================================================= -->
 
 ## GitHub Statistics
 
 <div align="center">
+
+  <!-- GitHub Statistics -->
 
   <picture>
     <source
@@ -618,13 +623,15 @@ I maintain technical notes and learning resources to document engineering concep
     />
     <img
       src="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/top-languages-light.svg"
-      alt="Most Used Languages"
+      alt="Most Used Programming Languages"
       width="49%"
     />
   </picture>
 
   <br/>
   <br/>
+
+  <!-- Contribution Streak -->
 
   <picture>
     <source
@@ -645,6 +652,8 @@ I maintain technical notes and learning resources to document engineering concep
   <br/>
   <br/>
 
+  <!-- Contribution Activity -->
+
   <picture>
     <source
       media="(prefers-color-scheme: dark)"
@@ -661,6 +670,7 @@ I maintain technical notes and learning resources to document engineering concep
     />
   </picture>
 
+  <br/>
   <br/>
 
   <sub>
