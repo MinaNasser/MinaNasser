@@ -3,7 +3,7 @@ GitHub API Client — Automated Regression Tests.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
-Version: 1.0.1
+Version: 1.0.2
 
 Responsibilities:
 - REST API testing
@@ -18,6 +18,9 @@ Responsibilities:
 - Response validation testing
 - Sensitive data protection
 - Repository statistics integrity
+- Explicit repository exclusions
+- Structured repository access blocks
+- Repository coverage and aggregation
 
 Run:
     python -m unittest discover -s tests -v
@@ -67,6 +70,8 @@ from statistics_engine.github_client import (
     GitHubAPIError,
     GitHubAuthenticationError,
     GitHubPermissionError,
+    GitHubRepositoryBlockedError,
+    GitHubRepositoryExcludedError,
     GitHubRateLimitError,
     GitHubResponseError,
     GitHubConnectionError,
@@ -75,7 +80,8 @@ from statistics_engine.github_client import (
 
 from statistics_engine.generator import StatisticsGenerator
 
-from statistics_engine.models import RepositoryStatistics
+from statistics_engine.models import GitHubUser, RepositoryStatistics
+from statistics_engine.analytics import StatisticsAnalytics
 
 
 # =========================================================
@@ -150,6 +156,7 @@ def create_http_error(
     message: str,
     headers: dict[str, str] | None = None,
     url: str = TEST_URL,
+    block: dict | None = None,
 ) -> HTTPError:
 
     response_headers = Message()
@@ -166,6 +173,9 @@ def create_http_error(
             "https://docs.github.com/rest"
         ),
     }
+
+    if block is not None:
+        payload["block"] = block
 
     body = io.BytesIO(
 
@@ -305,6 +315,8 @@ class ExceptionHierarchyTests(
             GitHubAuthenticationError,
 
             GitHubPermissionError,
+            GitHubRepositoryBlockedError,
+            GitHubRepositoryExcludedError,
 
             GitHubRateLimitError,
 
@@ -2726,7 +2738,201 @@ class GeneratorFailureProtectionTests(
 
 
 # =========================================================
-# 23. Test Execution
+# 23. Repository Exclusion Policy Tests
+# =========================================================
+
+BLOCKED_REPOSITORY = "MinaNasser/Netflix-colon"
+
+
+class RepositoryExclusionPolicyTests(GitHubClientTestCase):
+
+    def test_default_exclusion_is_case_insensitive(self):
+        for name in (BLOCKED_REPOSITORY, BLOCKED_REPOSITORY.lower(), BLOCKED_REPOSITORY.upper()):
+            with self.subTest(name=name):
+                self.assertEqual(self.settings.get_repository_exclusion_reason(name), "trademark")
+        self.assertFalse(self.settings.is_repository_excluded(TEST_REPOSITORY))
+        self.assertFalse(self.settings.is_repository_excluded(BLOCKED_REPOSITORY + "-copy"))
+
+    def test_exclusion_mapping_is_defensively_copied(self):
+        source = {BLOCKED_REPOSITORY: "trademark"}
+        settings = replace(self.settings, excluded_repositories=source)
+        source.clear()
+        self.assertTrue(settings.is_repository_excluded(BLOCKED_REPOSITORY))
+        with self.assertRaises(TypeError):
+            settings.excluded_repositories[TEST_REPOSITORY] = "test"
+
+    def test_invalid_exclusion_configuration_is_rejected(self):
+        for exclusions in (
+            {"invalid": "reason"},
+            {BLOCKED_REPOSITORY: " "},
+            {BLOCKED_REPOSITORY: "reason\nnext"},
+            {BLOCKED_REPOSITORY: "one", BLOCKED_REPOSITORY.lower(): "two"},
+        ):
+            with self.subTest(exclusions=exclusions), self.assertRaises(ValueError):
+                replace(self.settings, excluded_repositories=exclusions)
+
+    def test_empty_exclusion_policy_is_supported(self):
+        settings = replace(self.settings, excluded_repositories={})
+        self.assertEqual(settings.excluded_repository_count, 0)
+        self.assertFalse(settings.is_repository_excluded(BLOCKED_REPOSITORY))
+
+    def test_direct_excluded_language_request_never_reaches_api(self):
+        with self.assertRaises(GitHubRepositoryExcludedError) as context:
+            self.client.get_repository_languages(BLOCKED_REPOSITORY.upper())
+        self.assertIn("trademark", str(context.exception))
+        self.mock_urlopen.assert_not_called()
+        self.mock_sleep.assert_not_called()
+
+    def test_metadata_retains_excluded_repository_for_coverage(self):
+        self.mock_urlopen.return_value = create_json_response([
+            RepositoryFilteringTests.create_repository("Netflix-colon"),
+            RepositoryFilteringTests.create_repository("allowed"),
+        ])
+        repositories = self.client.get_repositories(include_languages=False)
+        self.assertEqual({repo.name for repo in repositories}, {"Netflix-colon", "allowed"})
+        self.mock_urlopen.assert_called_once()
+
+    def test_language_collection_only_requests_included_repository(self):
+        self.mock_urlopen.side_effect = [
+            create_json_response([
+                RepositoryFilteringTests.create_repository("Netflix-colon"),
+                RepositoryFilteringTests.create_repository("allowed"),
+            ]),
+            create_json_response({"C#": 100}),
+        ]
+        repositories = self.client.get_repositories(include_languages=True)
+        self.assertEqual([repo.name for repo in repositories], ["allowed"])
+        self.assertEqual(repositories[0].languages, {"C#": 100})
+        self.assertEqual(self.mock_urlopen.call_count, 2)
+        self.assertTrue(self.mock_urlopen.call_args.args[0].full_url.endswith("/repos/MinaNasser/allowed/languages"))
+        self.assertIn("trademark", self.get_logs())
+
+
+# =========================================================
+# 24. Structured Repository Block Tests
+# =========================================================
+
+class RepositoryBlockTests(GitHubClientTestCase):
+
+    def test_unconfigured_block_is_not_retried_or_silently_skipped(self):
+        self.mock_urlopen.side_effect = create_http_error(
+            403, "Repository access blocked",
+            headers={"X-RateLimit-Remaining": "4889", "Retry-After": "60"},
+            url=TEST_REPOSITORY_URL,
+            block={"reason": "trademark", "created_at": "2025-06-26T13:29:15Z"},
+        )
+        with self.assertRaises(GitHubRepositoryBlockedError) as context:
+            self.client.get_repository_languages(TEST_REPOSITORY)
+        self.assertIsInstance(context.exception, GitHubPermissionError)
+        self.assertEqual(context.exception.reason, "trademark")
+        self.assertEqual(context.exception.endpoint, TEST_REPOSITORY_ENDPOINT)
+        self.assertIn("block_reason=trademark", str(context.exception))
+        self.mock_urlopen.assert_called_once()
+        self.mock_sleep.assert_not_called()
+
+    def test_generic_permission_error_remains_distinct(self):
+        self.mock_urlopen.side_effect = create_http_error(403, "Forbidden", url=TEST_REPOSITORY_URL)
+        with self.assertRaises(GitHubPermissionError) as context:
+            self.client.get_repository_languages(TEST_REPOSITORY)
+        self.assertNotIsInstance(context.exception, GitHubRepositoryBlockedError)
+        self.mock_urlopen.assert_called_once()
+        self.mock_sleep.assert_not_called()
+
+    def test_block_reason_does_not_expose_token(self):
+        self.mock_urlopen.side_effect = create_http_error(
+            403, "Repository access blocked", url=TEST_REPOSITORY_URL,
+            block={"reason": TEST_TOKEN},
+        )
+        with self.assertRaises(GitHubRepositoryBlockedError) as context:
+            self.client.get_repository_languages(TEST_REPOSITORY)
+        self.assertNotIn(TEST_TOKEN, str(context.exception))
+        self.assertNotIn(TEST_TOKEN, context.exception.reason)
+        self.assertNotIn(TEST_TOKEN, self.get_logs())
+
+
+# =========================================================
+# 25. Coverage and Generator Integration Tests
+# =========================================================
+
+class RepositoryCoverageTests(GitHubClientTestCase):
+
+    @staticmethod
+    def repositories():
+        return (
+            RepositoryStatistics(name="Netflix-colon", full_name=BLOCKED_REPOSITORY,
+                                 stars=99, forks=88, languages={"JavaScript": 900}),
+            RepositoryStatistics(name="allowed", full_name="MinaNasser/allowed",
+                                 stars=5, forks=2, languages={"C#": 100}),
+            RepositoryStatistics(name="private", full_name="MinaNasser/private", is_private=True),
+        )
+
+    def test_coverage_counts_only_matched_eligible_exclusions(self):
+        settings = replace(self.settings, excluded_repositories={
+            BLOCKED_REPOSITORY: "trademark", "MinaNasser/missing": "test",
+            "MinaNasser/private": "test",
+        })
+        generator = StatisticsGenerator(settings)
+        included, coverage = generator.prepare_repositories(self.repositories())
+        self.assertEqual([repo.name for repo in included], ["allowed"])
+        self.assertEqual(coverage.eligible_repositories, 2)
+        self.assertEqual(coverage.included_repositories, 1)
+        self.assertEqual(coverage.excluded_repository_count, 1)
+        self.assertEqual(coverage.excluded_repositories[0].full_name, BLOCKED_REPOSITORY)
+        self.assertEqual(coverage.excluded_repositories[0].reason, "trademark")
+        self.mock_urlopen.assert_not_called()
+
+    def test_aggregation_excludes_stars_forks_and_language_bytes(self):
+        analytics = StatisticsAnalytics(self.settings)
+        stats = analytics.calculate_statistics(self.repositories(), contributions={"totalCommitContributions": 42})
+        languages = analytics.calculate_languages(self.repositories())
+        self.assertEqual((stats.total_repositories, stats.total_stars, stats.total_forks), (1, 5, 2))
+        self.assertEqual(stats.total_commits, 42)
+        self.assertEqual([(item.name, item.bytes_count, item.percentage) for item in languages], [("C#", 100, 100.0)])
+
+    def test_snapshot_preserves_matched_coverage(self):
+        analytics = StatisticsAnalytics(self.settings)
+        included, coverage = analytics.apply_repository_exclusions(self.repositories())
+        user = GitHubUser(TEST_USERNAME, "Test User", "", "")
+        snapshot = analytics.create_snapshot(user, included, repository_coverage=coverage)
+        self.assertEqual(snapshot.repository_coverage, coverage)
+        self.assertEqual(snapshot.statistics.total_repositories, 1)
+
+    def test_enrichment_rejects_excluded_input_before_any_request(self):
+        generator = StatisticsGenerator(self.settings)
+        with self.assertRaises(GitHubResponseError):
+            generator.enrich_repositories(tuple(reversed(self.repositories()[:2])))
+        self.mock_urlopen.assert_not_called()
+
+    def test_preparation_then_enrichment_requests_only_allowed_repository(self):
+        generator = StatisticsGenerator(self.settings)
+        included, coverage = generator.prepare_repositories(self.repositories())
+        self.mock_urlopen.return_value = create_json_response({"C#": 100})
+        enriched = generator.enrich_repositories(included)
+        self.assertEqual(len(enriched), coverage.included_repositories)
+        self.assertEqual(enriched[0].languages, {"C#": 100})
+        self.mock_urlopen.assert_called_once()
+        self.assertTrue(self.mock_urlopen.call_args.args[0].full_url.endswith("/repos/MinaNasser/allowed/languages"))
+
+    def test_empty_inventory_has_zero_matched_exclusions(self):
+        included, coverage = StatisticsGenerator(self.settings).prepare_repositories(())
+        self.assertEqual(included, ())
+        self.assertEqual(coverage.eligible_repositories, 0)
+        self.assertEqual(coverage.included_repositories, 0)
+        self.assertEqual(coverage.excluded_repository_count, 0)
+        self.mock_urlopen.assert_not_called()
+
+    def test_unexpected_repository_block_prevents_publishing(self):
+        generator = StatisticsGenerator(self.settings)
+        with patch.object(generator, "fetch_snapshot", side_effect=GitHubRepositoryBlockedError(
+            "Repository access blocked", reason="trademark", endpoint=TEST_REPOSITORY_ENDPOINT,
+        )), patch.object(generator, "publish_assets") as publish:
+            with self.assertRaises(GitHubRepositoryBlockedError):
+                generator.generate()
+        publish.assert_not_called()
+
+
+# =========================================================
+# 26. Test Execution
 # =========================================================
 
 if __name__ == "__main__":

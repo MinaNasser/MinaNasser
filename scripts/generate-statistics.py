@@ -3,14 +3,17 @@ GitHub Statistics Engine CLI.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
-Version: 1.0.1
+Version: 1.0.2
 
 Responsibilities:
 - Command-line interface
 - Application configuration
+- Repository exclusion policy reporting
 - GitHub connection verification
 - Statistics generation
+- Repository coverage reporting
 - Execution reporting
+- Structured repository block diagnostics
 - Exception handling
 - Process exit codes
 """
@@ -41,10 +44,16 @@ from statistics_engine.github_client import (
     GitHubAPIError,
     GitHubAuthenticationError,
     GitHubPermissionError,
+    GitHubRepositoryBlockedError,
+    GitHubRepositoryExcludedError,
     GitHubRateLimitError,
     GitHubResponseError,
     GitHubConnectionError,
     GitHubServerError,
+)
+
+from statistics_engine.models import (
+    RepositoryCoverage,
 )
 
 from statistics_engine.generator import (
@@ -242,7 +251,137 @@ def configure_settings(
 
 
 # =========================================================
-# 06. Configuration Reporting
+# 06. Safe Diagnostic Formatting
+# =========================================================
+
+def sanitize_diagnostic(
+    value: object,
+    settings: Settings,
+) -> str:
+    """
+    Format diagnostic values without exposing the
+    configured GitHub authentication token.
+    """
+
+    message = str(value)
+
+    if settings.token:
+
+        message = message.replace(
+            settings.token,
+            "[REDACTED]",
+        )
+
+    return " ".join(
+        message.split()
+    )
+
+
+# =========================================================
+# 07. Repository Exclusion Policy Reporting
+# =========================================================
+
+def print_repository_exclusion_policy(
+    settings: Settings,
+) -> None:
+    """
+    Report configured exclusions.
+
+    Configured exclusions are not necessarily actual
+    exclusions. Actual exclusions can only be determined
+    after retrieving the eligible repository inventory.
+    """
+
+    print("-" * 70)
+
+    print(
+        "REPOSITORY EXCLUSION POLICY"
+    )
+
+    print("-" * 70)
+
+    print(
+        "Policy                : Explicit exclusions only"
+    )
+
+    print(
+        "Configured Exclusions : "
+        f"{settings.excluded_repository_count:,}"
+    )
+
+    print(
+        "Unknown Access Blocks : Fail generation"
+    )
+
+    print(
+        "Contribution Scope    : Independent"
+    )
+
+    if not settings.has_repository_exclusions:
+
+        print(
+            "No repository exclusions configured."
+        )
+
+    else:
+
+        print()
+
+        for full_name, reason in sorted(
+
+            settings.excluded_repositories.items(),
+
+            key=lambda item: item[0].casefold(),
+        ):
+
+            safe_name = sanitize_diagnostic(
+                full_name,
+                settings,
+            )
+
+            safe_reason = sanitize_diagnostic(
+                reason,
+                settings,
+            )
+
+            owner = full_name.split("/", 1)[0]
+
+            applicable = (
+                owner.casefold()
+                == settings.username.casefold()
+            )
+
+            print(
+                f"Repository : {safe_name}"
+            )
+
+            print(
+                f"Reason     : {safe_reason}"
+            )
+
+            print(
+
+                "Scope      : "
+
+                + (
+                    "Configured account"
+                    if applicable
+                    else "Different account"
+                )
+            )
+
+            print()
+
+    print(
+        "Actual exclusions are determined during "
+        "repository processing."
+    )
+
+    print("-" * 70, flush=True)
+
+
+# =========================================================
+# 08. Configuration Reporting
 # =========================================================
 
 def print_configuration(
@@ -298,11 +437,29 @@ def print_configuration(
         f"Max Languages    : {settings.max_languages}"
     )
 
+    print(
+        f"Exclude Forks    : {settings.exclude_forks}"
+    )
+
+    print(
+        "Exclude Archives : "
+        f"{settings.exclude_archived_repositories}"
+    )
+
+    print(
+        "Exclusions       : "
+        f"{settings.excluded_repository_count}"
+    )
+
     print("=" * 70, flush=True)
+
+    print_repository_exclusion_policy(
+        settings
+    )
 
 
 # =========================================================
-# 07. REST API Connection Verification
+# 09. REST API Connection Verification
 # =========================================================
 
 def check_rest_connection(
@@ -361,7 +518,7 @@ def check_rest_connection(
 
 
 # =========================================================
-# 08. Rate Limit Verification
+# 10. Rate Limit Verification
 # =========================================================
 
 def check_rate_limit(
@@ -440,13 +597,27 @@ def check_rate_limit(
 
         graphql_remaining = graphql.get("remaining")
 
-        if isinstance(graphql_limit, int):
+        if (
+
+            isinstance(graphql_limit, int)
+
+            and not isinstance(graphql_limit, bool)
+
+            and graphql_limit > 0
+        ):
 
             print(
                 f"GraphQL Limit      : {graphql_limit:,}"
             )
 
-        if isinstance(graphql_remaining, int):
+        if (
+
+            isinstance(graphql_remaining, int)
+
+            and not isinstance(graphql_remaining, bool)
+
+            and graphql_remaining >= 0
+        ):
 
             print(
                 "GraphQL Remaining  : "
@@ -468,7 +639,7 @@ def check_rate_limit(
 
 
 # =========================================================
-# 09. GraphQL Connection Verification
+# 11. GraphQL Connection Verification
 # =========================================================
 
 def check_graphql_connection(
@@ -557,7 +728,7 @@ def check_graphql_connection(
 
 
 # =========================================================
-# 10. Connection Check Workflow
+# 12. Connection Check Workflow
 # =========================================================
 
 def run_connection_check(
@@ -587,22 +758,34 @@ def run_connection_check(
     print("=" * 70)
 
     print(
-        "REST API     : PASSED"
+        "REST API             : PASSED"
     )
 
     print(
-        "Rate Limit   : PASSED"
+        "Rate Limit           : PASSED"
     )
 
     print(
 
-        "GraphQL API  : "
+        "GraphQL API          : "
 
         + (
             "PASSED"
             if graphql_verified
             else "SKIPPED - TOKEN REQUIRED"
         )
+    )
+
+    print(
+        "Exclusion Policy     : CONFIGURATION VALIDATED"
+    )
+
+    print(
+        "Repository Coverage  : NOT EVALUATED"
+    )
+
+    print(
+        "Language API Access  : NOT EVALUATED"
     )
 
     print("=" * 70, flush=True)
@@ -628,12 +811,217 @@ def run_connection_check(
 
 
 # =========================================================
-# 11. Generation Result Reporting
+# 13. Repository Coverage Reporting
+# =========================================================
+
+def print_repository_coverage(
+    coverage: RepositoryCoverage | None,
+    settings: Settings | None = None,
+) -> None:
+
+    print("-" * 70)
+
+    print(
+        "REPOSITORY STATISTICS COVERAGE"
+    )
+
+    print("-" * 70)
+
+    if coverage is None:
+
+        log(
+
+            "Repository coverage metadata is unavailable.",
+
+            "WARNING",
+        )
+
+        print("-" * 70, flush=True)
+
+        return
+
+    if settings is not None:
+
+        print(
+            "Configured Exclusions    : "
+            f"{settings.excluded_repository_count:,}"
+        )
+
+    print(
+        "Eligible Repositories    : "
+        f"{coverage.eligible_repositories:,}"
+    )
+
+    print(
+        "Included Repositories    : "
+        f"{coverage.included_repositories:,}"
+    )
+
+    print(
+        "Actual Exclusions        : "
+        f"{coverage.excluded_repository_count:,}"
+    )
+
+    print(
+        "Accounted Repositories   : "
+        f"{coverage.accounted_repository_count:,}"
+    )
+
+    print(
+        "Unaccounted Repositories : "
+        f"{coverage.unaccounted_repository_count:,}"
+    )
+
+    print(
+        "Repository Coverage      : "
+        f"{coverage.formatted_coverage_percentage}"
+    )
+
+    print(
+        "Exclusion Percentage     : "
+        f"{coverage.formatted_exclusion_percentage}"
+    )
+
+    print(
+
+        "Complete Accounting      : "
+
+        + (
+            "YES"
+            if coverage.is_complete
+            else "NO"
+        )
+    )
+
+    print(
+
+        "Full Repository Coverage : "
+
+        + (
+
+            "N/A"
+
+            if not coverage.has_eligible_repositories
+
+            else (
+                "YES"
+                if coverage.has_full_coverage
+                else "NO"
+            )
+        )
+    )
+
+    if coverage.has_exclusions:
+
+        print()
+
+        print(
+            "ACTUAL REPOSITORY EXCLUSIONS"
+        )
+
+        print("-" * 70)
+
+        for exclusion in coverage.excluded_repositories:
+
+            if settings is not None:
+
+                full_name = sanitize_diagnostic(
+                    exclusion.full_name,
+                    settings,
+                )
+
+                reason = sanitize_diagnostic(
+                    exclusion.reason,
+                    settings,
+                )
+
+            else:
+
+                full_name = exclusion.full_name
+
+                reason = exclusion.reason
+
+            print(
+                f"Repository : {full_name}"
+            )
+
+            print(
+                f"Reason     : {reason}"
+            )
+
+            print()
+
+    else:
+
+        print()
+
+        print(
+            "No eligible repositories were explicitly excluded."
+        )
+
+    # -----------------------------------------------------
+    # Configured Exclusions Not Applied
+    # -----------------------------------------------------
+
+    if settings is not None:
+
+        unmatched = [
+
+            full_name
+
+            for full_name
+            in settings.excluded_repositories
+
+            if not coverage.is_repository_excluded(
+                full_name
+            )
+        ]
+
+        print(
+            "Unmatched Configured Exclusions: "
+            f"{len(unmatched):,}"
+        )
+
+        for full_name in sorted(
+            unmatched,
+            key=str.casefold,
+        ):
+
+            print(
+
+                "  - "
+
+                + sanitize_diagnostic(
+                    full_name,
+                    settings,
+                )
+            )
+
+    print("-" * 70)
+
+    print(
+        "Coverage measures repository counts, "
+        "not source code bytes."
+    )
+
+    print(
+        "Contribution metrics remain independent "
+        "of repository exclusions."
+    )
+
+    print("-" * 70, flush=True)
+
+
+# =========================================================
+# 14. Generation Result Reporting
 # =========================================================
 
 def print_generation_result(
     result: GenerationResult,
+    settings: Settings | None = None,
 ) -> None:
+
+    snapshot = result.snapshot
 
     print("=" * 70)
 
@@ -644,7 +1032,11 @@ def print_generation_result(
     print("=" * 70)
 
     print(
-        f"Username        : {result.snapshot.user.username}"
+        f"Username        : {snapshot.user.username}"
+    )
+
+    print(
+        f"Engine Version  : {__version__}"
     )
 
     print(
@@ -659,7 +1051,40 @@ def print_generation_result(
         f"Execution Time  : {result.elapsed_seconds:.2f}s"
     )
 
+    print(
+        f"Generated At    : {snapshot.generated_timestamp}"
+    )
+
+    # -----------------------------------------------------
+    # Repository Coverage
+    # -----------------------------------------------------
+
+    print_repository_coverage(
+
+        coverage=snapshot.repository_coverage,
+
+        settings=settings,
+    )
+
+    # -----------------------------------------------------
+    # Statistics Scope
+    # -----------------------------------------------------
+
+    print(
+        "STATISTICS DATA SCOPE"
+    )
+
     print("-" * 70)
+
+    print(
+        snapshot.data_scope
+    )
+
+    print("-" * 70)
+
+    # -----------------------------------------------------
+    # Generated Assets
+    # -----------------------------------------------------
 
     print(
         "GENERATED ASSETS"
@@ -687,7 +1112,7 @@ def print_generation_result(
 
 
 # =========================================================
-# 12. Statistics Generation Workflow
+# 15. Statistics Generation Workflow
 # =========================================================
 
 def run_generation(
@@ -701,14 +1126,17 @@ def run_generation(
     result = generator.generate()
 
     print_generation_result(
-        result
+
+        result=result,
+
+        settings=settings,
     )
 
     return ExitCode.SUCCESS
 
 
 # =========================================================
-# 13. Application Entry Point
+# 16. Application Entry Point
 # =========================================================
 
 def main(
@@ -764,15 +1192,15 @@ def main(
 
         return ExitCode.INTERRUPTED
 
-    print_configuration(
-        settings
-    )
-
     # -----------------------------------------------------
     # Application Execution
     # -----------------------------------------------------
 
     try:
+
+        print_configuration(
+            settings
+        )
 
         if arguments.check:
 
@@ -792,7 +1220,7 @@ def main(
 
         log_error(
 
-            str(error),
+            sanitize_diagnostic(error, settings),
 
             "AUTHENTICATION ERROR",
         )
@@ -807,6 +1235,96 @@ def main(
         return ExitCode.AUTHENTICATION_ERROR
 
     # -----------------------------------------------------
+    # Explicit Repository Exclusion Errors
+    # -----------------------------------------------------
+
+    except GitHubRepositoryExcludedError as error:
+
+        log_error(
+
+            sanitize_diagnostic(error, settings),
+
+            "REPOSITORY EXCLUSION ERROR",
+        )
+
+        log_error(
+
+            "An explicitly excluded repository reached "
+            "the repository language retrieval stage.",
+
+            "HINT",
+        )
+
+        log_error(
+
+            "Verify that the repository exclusion policy "
+            "is applied before language enrichment.",
+
+            "HINT",
+        )
+
+        return ExitCode.CONFIGURATION_ERROR
+
+    # -----------------------------------------------------
+    # GitHub Repository Access Blocks
+    # -----------------------------------------------------
+
+    except GitHubRepositoryBlockedError as error:
+
+        log_error(
+
+            sanitize_diagnostic(error, settings),
+
+            "REPOSITORY BLOCK ERROR",
+        )
+
+        log_error(
+
+            "Block reason: "
+
+            + sanitize_diagnostic(
+                error.reason,
+                settings,
+            ),
+
+            "DIAGNOSTIC",
+        )
+
+        log_error(
+
+            "GitHub explicitly blocked access "
+            "to the requested repository.",
+
+            "HINT",
+        )
+
+        log_error(
+
+            "Review the repository access restriction "
+            "before changing the exclusion policy.",
+
+            "HINT",
+        )
+
+        log_error(
+
+            "Unexpected repository blocks are not "
+            "automatically excluded.",
+
+            "HINT",
+        )
+
+        log_error(
+
+            "Incomplete repository statistics "
+            "will not be published.",
+
+            "ERROR",
+        )
+
+        return ExitCode.PERMISSION_ERROR
+
+    # -----------------------------------------------------
     # Permission Errors
     # -----------------------------------------------------
 
@@ -814,7 +1332,7 @@ def main(
 
         log_error(
 
-            str(error),
+            sanitize_diagnostic(error, settings),
 
             "PERMISSION ERROR",
         )
@@ -837,7 +1355,7 @@ def main(
 
         log_error(
 
-            str(error),
+            sanitize_diagnostic(error, settings),
 
             "RATE LIMIT ERROR",
         )
@@ -860,7 +1378,7 @@ def main(
 
         log_error(
 
-            str(error),
+            sanitize_diagnostic(error, settings),
 
             "CONNECTION ERROR",
         )
@@ -875,7 +1393,7 @@ def main(
 
         log_error(
 
-            str(error),
+            sanitize_diagnostic(error, settings),
 
             "SERVER ERROR",
         )
@@ -890,7 +1408,7 @@ def main(
 
         log_error(
 
-            str(error),
+            sanitize_diagnostic(error, settings),
 
             "RESPONSE ERROR",
         )
@@ -905,7 +1423,7 @@ def main(
 
         log_error(
 
-            str(error),
+            sanitize_diagnostic(error, settings),
 
             "API ERROR",
         )
@@ -966,7 +1484,7 @@ def main(
 
 
 # =========================================================
-# 14. Script Execution
+# 17. Script Execution
 # =========================================================
 
 if __name__ == "__main__":

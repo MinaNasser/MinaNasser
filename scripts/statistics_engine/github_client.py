@@ -3,7 +3,7 @@ GitHub API Client.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
-Version: 1.0.1
+Version: 1.0.2
 
 Responsibilities:
 - GitHub REST API integration
@@ -14,6 +14,8 @@ Responsibilities:
 - Retry and exponential backoff
 - Primary and secondary rate limit handling
 - Safe API error diagnostics
+- Structured repository block detection
+- Explicit repository exclusion enforcement
 - Public repository filtering
 - Contribution data retrieval
 """
@@ -51,6 +53,19 @@ class GitHubAuthenticationError(GitHubAPIError):
 
 class GitHubPermissionError(GitHubAPIError):
     """The authenticated client lacks required permissions."""
+
+
+class GitHubRepositoryBlockedError(GitHubPermissionError):
+    """GitHub explicitly blocked access to a repository."""
+
+    def __init__(self, message: str, *, reason: str, endpoint: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.endpoint = endpoint
+
+
+class GitHubRepositoryExcludedError(GitHubAPIError):
+    """A direct language request violates the configured exclusion policy."""
 
 
 class GitHubRateLimitError(GitHubAPIError):
@@ -873,6 +888,26 @@ class GitHubClient:
 
                     ) from None
 
+                # Explicit policy blocks take precedence over retry heuristics.
+                block = response_data.get("block")
+                if (
+                    status == 403
+                    and endpoint.startswith("/repos/")
+                    and isinstance(block, dict)
+                    and isinstance(block.get("reason"), str)
+                    and block["reason"].strip()
+                ):
+                    reason = self._sanitize(block["reason"], 200)
+                    created_at = self._sanitize(block.get("created_at"), 100)
+                    block_details = f"{details} | block_reason={reason}"
+                    if created_at:
+                        block_details += f" | blocked_at={created_at}"
+                    raise GitHubRepositoryBlockedError(
+                        f"GitHub repository access blocked. {block_details}",
+                        reason=reason,
+                        endpoint=endpoint,
+                    ) from None
+
                 # Rate limit classification.
 
                 rate_limit = self._classify_rate_limit(
@@ -1340,6 +1375,13 @@ class GitHubClient:
         full_name: str,
     ) -> dict[str, int]:
 
+        exclusion_reason = self.settings.get_repository_exclusion_reason(full_name)
+        if exclusion_reason is not None:
+            raise GitHubRepositoryExcludedError(
+                f"Repository explicitly excluded: {self._sanitize(full_name)}"
+                f" | reason={self._sanitize(exclusion_reason)}"
+            )
+
         repository_path = quote(
 
             full_name,
@@ -1476,6 +1518,16 @@ class GitHubClient:
                 and is_archived
             ):
 
+                continue
+
+            # Metadata-only retrieval retains eligible repositories so the
+            # generator can account for matched exclusions and coverage.
+            if include_languages and self.settings.is_repository_excluded(full_name):
+                self.log(
+                    f"Repository excluded: {self._sanitize(full_name)}"
+                    f" | reason={self._sanitize(self.settings.get_repository_exclusion_reason(full_name))}",
+                    "WARNING",
+                )
                 continue
 
             languages: dict[str, int] = {}

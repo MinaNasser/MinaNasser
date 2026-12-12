@@ -1,16 +1,20 @@
-
 """
 Statistics Analytics Engine.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
+Version: 1.0.2
 
 Responsibilities:
+- Repository eligibility filtering
+- Explicit repository exclusion policy
+- Repository coverage calculation
 - Repository aggregation
 - Language distribution
 - Contribution calendar normalization
 - Current streak calculation
 - Longest streak calculation
+- Statistics scope transparency
 - Statistics snapshot creation
 """
 
@@ -25,6 +29,8 @@ from .config import Settings
 from .models import (
     GitHubUser,
     RepositoryStatistics,
+    RepositoryExclusion,
+    RepositoryCoverage,
     LanguageStatistics,
     ContributionDay,
     ContributionCalendar,
@@ -102,15 +108,24 @@ class StatisticsAnalytics:
             return None
 
     # =====================================================
-    # 04. Repository Filtering
+    # 04. Repository Eligibility Filtering
     # =====================================================
 
-    def filter_repositories(
+    def filter_eligible_repositories(
         self,
         repositories: tuple[
             RepositoryStatistics, ...
         ],
     ) -> tuple[RepositoryStatistics, ...]:
+        """
+        Apply standard repository eligibility rules.
+
+        Explicit repository exclusions are intentionally
+        not applied at this stage.
+
+        This preserves the eligible repository count
+        required for accurate coverage calculation.
+        """
 
         filtered: list[
             RepositoryStatistics
@@ -120,9 +135,17 @@ class StatisticsAnalytics:
 
         for repository in repositories:
 
+            # ---------------------------------------------
+            # Private Repositories
+            # ---------------------------------------------
+
             if repository.is_private:
 
                 continue
+
+            # ---------------------------------------------
+            # Forked Repositories
+            # ---------------------------------------------
 
             if (
                 self.settings.exclude_forks
@@ -131,6 +154,10 @@ class StatisticsAnalytics:
 
                 continue
 
+            # ---------------------------------------------
+            # Archived Repositories
+            # ---------------------------------------------
+
             if (
                 self.settings.exclude_archived_repositories
                 and repository.is_archived
@@ -138,10 +165,38 @@ class StatisticsAnalytics:
 
                 continue
 
-            owner = repository.full_name.split(
-                "/",
-                1,
-            )[0]
+            # ---------------------------------------------
+            # Repository Full Name Validation
+            # ---------------------------------------------
+
+            full_name = repository.full_name
+
+            if not isinstance(full_name, str):
+
+                raise ValueError(
+                    "Repository full name must be a string."
+                )
+
+            parts = full_name.split("/")
+
+            if (
+                len(parts) != 2
+                or not all(parts)
+                or any(
+                    character.isspace()
+                    for character in full_name
+                )
+            ):
+
+                raise ValueError(
+                    "Invalid repository full name."
+                )
+
+            owner = parts[0]
+
+            # ---------------------------------------------
+            # Repository Ownership
+            # ---------------------------------------------
 
             if (
                 owner.casefold()
@@ -150,7 +205,15 @@ class StatisticsAnalytics:
 
                 continue
 
-            key = repository.full_name.casefold()
+            # ---------------------------------------------
+            # Duplicate Repository Protection
+            # ---------------------------------------------
+
+            key = (
+                self.settings.normalize_repository_name(
+                    full_name
+                )
+            )
 
             if key in seen:
 
@@ -163,7 +226,253 @@ class StatisticsAnalytics:
         return tuple(filtered)
 
     # =====================================================
-    # 05. Language Aggregation
+    # 05. Explicit Repository Exclusion Policy
+    # =====================================================
+
+    def apply_repository_exclusions(
+        self,
+        repositories: tuple[
+            RepositoryStatistics, ...
+        ],
+    ) -> tuple[
+        tuple[RepositoryStatistics, ...],
+        RepositoryCoverage,
+    ]:
+        """
+        Apply the explicit repository exclusion policy.
+
+        Returns:
+            Included repositories.
+            Repository coverage metadata.
+
+        Only repositories explicitly configured for
+        exclusion are removed.
+
+        Unexpected API failures are never interpreted
+        as repository exclusions.
+        """
+
+        eligible_repositories = (
+            self.filter_eligible_repositories(
+                repositories
+            )
+        )
+
+        included: list[
+            RepositoryStatistics
+        ] = []
+
+        excluded: list[
+            RepositoryExclusion
+        ] = []
+
+        for repository in eligible_repositories:
+
+            reason = (
+                self.settings
+                .get_repository_exclusion_reason(
+                    repository.full_name
+                )
+            )
+
+            if reason is not None:
+
+                excluded.append(
+
+                    RepositoryExclusion(
+
+                        full_name=repository.full_name,
+
+                        reason=reason,
+                    )
+                )
+
+                continue
+
+            included.append(repository)
+
+        coverage = RepositoryCoverage(
+
+            eligible_repositories=len(
+                eligible_repositories
+            ),
+
+            included_repositories=len(
+                included
+            ),
+
+            excluded_repositories=tuple(
+                excluded
+            ),
+        )
+
+        return tuple(included), coverage
+
+    # =====================================================
+    # 06. Repository Filtering
+    # =====================================================
+
+    def filter_repositories(
+        self,
+        repositories: tuple[
+            RepositoryStatistics, ...
+        ],
+    ) -> tuple[RepositoryStatistics, ...]:
+        """
+        Return repositories included in aggregation.
+
+        Applies both standard eligibility filtering
+        and explicit repository exclusions.
+
+        Preserves the original public method signature
+        for backward compatibility.
+        """
+
+        included, _ = (
+            self.apply_repository_exclusions(
+                repositories
+            )
+        )
+
+        return included
+
+    # =====================================================
+    # 07. Repository Coverage Validation
+    # =====================================================
+
+    def validate_repository_coverage(
+        self,
+        repositories: tuple[
+            RepositoryStatistics, ...
+        ],
+        coverage: RepositoryCoverage,
+    ) -> None:
+        """
+        Validate coverage metadata against the included
+        repository collection.
+
+        Coverage must be calculated before repository
+        language enrichment and passed into snapshot
+        creation after successful enrichment.
+        """
+
+        if not isinstance(
+            coverage,
+            RepositoryCoverage,
+        ):
+
+            raise ValueError(
+                "Invalid repository coverage metadata."
+            )
+
+        if not coverage.is_complete:
+
+            raise ValueError(
+                "Incomplete repository coverage."
+            )
+
+        eligible = (
+            self.filter_eligible_repositories(
+                repositories
+            )
+        )
+
+        if len(eligible) != len(repositories):
+
+            raise ValueError(
+                "Included repository collection contains "
+                "duplicate or ineligible repositories."
+            )
+
+        if (
+            len(repositories)
+            != coverage.included_repositories
+        ):
+
+            raise ValueError(
+                "Included repository count does not "
+                "match repository coverage metadata."
+            )
+
+        included_names = {
+
+            self.settings.normalize_repository_name(
+                repository.full_name
+            )
+
+            for repository in repositories
+        }
+
+        # -------------------------------------------------
+        # Ensure included repositories are not excluded.
+        # -------------------------------------------------
+
+        for repository in repositories:
+
+            if self.settings.is_repository_excluded(
+                repository.full_name
+            ):
+
+                raise ValueError(
+                    "Explicitly excluded repository "
+                    "found in included repositories: "
+                    f"{repository.full_name}"
+                )
+
+        # -------------------------------------------------
+        # Validate actual exclusion metadata.
+        # -------------------------------------------------
+
+        for exclusion in (
+            coverage.excluded_repositories
+        ):
+
+            if (
+                exclusion.owner.casefold()
+                != self.settings.username.casefold()
+            ):
+
+                raise ValueError(
+                    "Excluded repository does not belong "
+                    "to the configured GitHub account."
+                )
+
+            configured_reason = (
+                self.settings
+                .get_repository_exclusion_reason(
+                    exclusion.full_name
+                )
+            )
+
+            if configured_reason is None:
+
+                raise ValueError(
+                    "Repository exclusion is not "
+                    "explicitly configured: "
+                    f"{exclusion.full_name}"
+                )
+
+            if configured_reason != exclusion.reason:
+
+                raise ValueError(
+                    "Repository exclusion reason does "
+                    "not match configured policy: "
+                    f"{exclusion.full_name}"
+                )
+
+            if (
+                exclusion.normalized_full_name
+                in included_names
+            ):
+
+                raise ValueError(
+                    "Repository cannot be both included "
+                    "and excluded: "
+                    f"{exclusion.full_name}"
+                )
+
+    # =====================================================
+    # 08. Language Aggregation
     # =====================================================
 
     def calculate_languages(
@@ -172,6 +481,13 @@ class StatisticsAnalytics:
             RepositoryStatistics, ...
         ],
     ) -> tuple[LanguageStatistics, ...]:
+        """
+        Calculate language distribution using only
+        eligible, non-excluded repositories.
+
+        Language percentages are based on source code
+        bytes reported by GitHub.
+        """
 
         repositories = (
             self.filter_repositories(
@@ -187,7 +503,11 @@ class StatisticsAnalytics:
                 repository.languages.items()
             ):
 
-                if size > 0:
+                if (
+                    isinstance(size, int)
+                    and not isinstance(size, bool)
+                    and size > 0
+                ):
 
                     totals[language] += size
 
@@ -255,7 +575,7 @@ class StatisticsAnalytics:
         )
 
     # =====================================================
-    # 06. Contribution Calendar
+    # 09. Contribution Calendar
     # =====================================================
 
     def calculate_calendar(
@@ -263,6 +583,12 @@ class StatisticsAnalytics:
         contributions: dict[str, Any] | None,
         end_date: date | None = None,
     ) -> ContributionCalendar | None:
+        """
+        Normalize GitHub contribution calendar data.
+
+        Contribution data is independent of the explicit
+        repository exclusion policy.
+        """
 
         if contributions is None:
 
@@ -403,7 +729,7 @@ class StatisticsAnalytics:
         )
 
     # =====================================================
-    # 07. Contribution Streak
+    # 10. Contribution Streak
     # =====================================================
 
     def calculate_streak(
@@ -558,7 +884,7 @@ class StatisticsAnalytics:
         )
 
     # =====================================================
-    # 08. GitHub Statistics
+    # 11. GitHub Statistics
     # =====================================================
 
     def calculate_statistics(
@@ -569,12 +895,28 @@ class StatisticsAnalytics:
         contributions: dict[str, Any] | None = None,
         calendar: ContributionCalendar | None = None,
     ) -> GitHubStatistics:
+        """
+        Aggregate repository-based and contribution-based
+        statistics.
+
+        Explicit repository exclusions affect:
+        - Total stars
+        - Total forks
+        - Total repositories
+
+        Contribution-based metrics retain GitHub's
+        original contribution collection semantics.
+        """
 
         repositories = (
             self.filter_repositories(
                 repositories
             )
         )
+
+        # -------------------------------------------------
+        # Repository-Based Statistics
+        # -------------------------------------------------
 
         total_stars = sum(
 
@@ -589,6 +931,10 @@ class StatisticsAnalytics:
 
             for repository in repositories
         )
+
+        # -------------------------------------------------
+        # Contribution-Based Statistics
+        # -------------------------------------------------
 
         total_commits = None
 
@@ -675,7 +1021,92 @@ class StatisticsAnalytics:
         )
 
     # =====================================================
-    # 09. Statistics Snapshot
+    # 12. Statistics Data Scope
+    # =====================================================
+
+    def build_data_scope(
+        self,
+        coverage: RepositoryCoverage,
+        contributions_available: bool,
+    ) -> str:
+        """
+        Build a transparent description of the statistics
+        data scope.
+
+        Repository coverage and contribution scope are
+        reported separately.
+        """
+
+        scope_parts: list[str] = []
+
+        # -------------------------------------------------
+        # Repository Eligibility Scope
+        # -------------------------------------------------
+
+        repository_scope = (
+            "Owned public repositories"
+        )
+
+        if self.settings.exclude_forks:
+
+            repository_scope += ", excluding forks"
+
+        if self.settings.exclude_archived_repositories:
+
+            repository_scope += ", excluding archives"
+
+        scope_parts.append(
+            repository_scope
+        )
+
+        # -------------------------------------------------
+        # Repository Coverage
+        # -------------------------------------------------
+
+        if coverage.has_exclusions:
+
+            scope_parts.append(
+
+                f"{coverage.included_repositories}/"
+
+                f"{coverage.eligible_repositories} "
+
+                "eligible repositories included"
+
+                f", {coverage.excluded_repository_count} "
+
+                "explicitly excluded"
+            )
+
+        elif not coverage.has_eligible_repositories:
+
+            scope_parts.append(
+                "No eligible repositories"
+            )
+
+        # -------------------------------------------------
+        # Contribution Scope
+        # -------------------------------------------------
+
+        if contributions_available:
+
+            scope_parts.append(
+
+                "GitHub-visible account contributions "
+
+                f"over {self.settings.contribution_days} days"
+            )
+
+        else:
+
+            scope_parts.append(
+                "Contribution data unavailable"
+            )
+
+        return "; ".join(scope_parts)
+
+    # =====================================================
+    # 13. Statistics Snapshot
     # =====================================================
 
     def create_snapshot(
@@ -686,7 +1117,26 @@ class StatisticsAnalytics:
         ],
         contributions: dict[str, Any] | None = None,
         end_date: date | None = None,
+        repository_coverage: RepositoryCoverage | None = None,
     ) -> StatisticsSnapshot:
+        """
+        Create a complete statistics snapshot.
+
+        When repository coverage is provided, repositories
+        must represent the successfully processed included
+        repository collection.
+
+        When coverage is not provided, the supplied
+        repositories are treated as the available candidate
+        collection and coverage is calculated from them.
+
+        Production generation must provide coverage
+        calculated before language enrichment.
+        """
+
+        # -------------------------------------------------
+        # Validate Configured GitHub Account
+        # -------------------------------------------------
 
         if (
             user.username.casefold()
@@ -697,24 +1147,59 @@ class StatisticsAnalytics:
                 "User does not match configured account."
             )
 
-        repositories = (
-            self.filter_repositories(
-                repositories
+        # -------------------------------------------------
+        # Apply or Validate Repository Coverage
+        # -------------------------------------------------
+
+        if repository_coverage is None:
+
+            repositories, coverage = (
+                self.apply_repository_exclusions(
+                    repositories
+                )
             )
+
+        else:
+
+            coverage = repository_coverage
+
+        self.validate_repository_coverage(
+
+            repositories=repositories,
+
+            coverage=coverage,
         )
+
+        # -------------------------------------------------
+        # Programming Language Statistics
+        # -------------------------------------------------
 
         languages = self.calculate_languages(
             repositories
         )
 
+        # -------------------------------------------------
+        # Contribution Calendar
+        # -------------------------------------------------
+
         calendar = self.calculate_calendar(
+
             contributions,
+
             end_date=end_date,
         )
+
+        # -------------------------------------------------
+        # Contribution Streak
+        # -------------------------------------------------
 
         streak = self.calculate_streak(
             calendar
         )
+
+        # -------------------------------------------------
+        # Aggregated GitHub Statistics
+        # -------------------------------------------------
 
         statistics = self.calculate_statistics(
 
@@ -725,20 +1210,36 @@ class StatisticsAnalytics:
             calendar=calendar,
         )
 
-        if contributions is None:
+        # -------------------------------------------------
+        # Validate Aggregated Repository Count
+        # -------------------------------------------------
 
-            data_scope = (
-                "Owned public non-fork repositories; "
-                "contribution data unavailable"
+        if (
+            statistics.total_repositories
+            != coverage.included_repositories
+        ):
+
+            raise ValueError(
+                "Aggregated repository count does not "
+                "match repository coverage."
             )
 
-        else:
+        # -------------------------------------------------
+        # Statistics Scope
+        # -------------------------------------------------
 
-            data_scope = (
-                "Owned public repositories; "
-                "GitHub-visible contributions "
-                f"over {self.settings.contribution_days} days"
-            )
+        data_scope = self.build_data_scope(
+
+            coverage=coverage,
+
+            contributions_available=(
+                contributions is not None
+            ),
+        )
+
+        # -------------------------------------------------
+        # Create Final Snapshot
+        # -------------------------------------------------
 
         return StatisticsSnapshot(
 
@@ -753,4 +1254,6 @@ class StatisticsAnalytics:
             streak=streak,
 
             data_scope=data_scope,
+
+            repository_coverage=coverage,
         )

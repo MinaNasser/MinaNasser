@@ -3,13 +3,15 @@
 # GitHub Statistics Automation
 #
 # Author: Mina Nasser Enjilizy
-# Version: 1.0.1
+# Version: 1.0.2
 #
 # Responsibilities:
 # - Validate Python source code
+# - Validate repository exclusion policies
 # - Execute automated regression tests
 # - Verify GitHub API connectivity
 # - Fetch GitHub statistics
+# - Report repository coverage
 # - Generate custom SVG assets
 # - Validate generated files
 # - Publish statistics to a dedicated branch
@@ -84,6 +86,8 @@ env:
   GITHUB_USERNAME: MinaNasser
 
   PYTHON_VERSION: "3.12"
+
+  EXPECTED_ENGINE_VERSION: "1.0.2"
 
   STATISTICS_DIRECTORY: assets/statistics
 
@@ -178,48 +182,236 @@ jobs:
 
           python - <<'PYTHON'
 
+          import os
           import sys
 
           sys.path.insert(0, "scripts")
 
-          from statistics_engine.config import get_settings
-          from statistics_engine.generator import StatisticsGenerator
+          from statistics_engine import __version__
+
+          from statistics_engine.config import (
+              get_settings,
+              EXPECTED_SVG_COUNT,
+          )
+
+          from statistics_engine.generator import (
+              StatisticsGenerator,
+          )
 
           settings = get_settings()
 
           settings.validate()
 
+          expected_version = os.environ[
+              "EXPECTED_ENGINE_VERSION"
+          ]
+
+          if __version__ != expected_version:
+
+              raise RuntimeError(
+                  f"Engine version mismatch. "
+                  f"Expected: {expected_version}. "
+                  f"Actual: {__version__}."
+              )
+
           generator = StatisticsGenerator(settings)
 
           expected_assets = generator.expected_asset_names()
 
-          assert len(expected_assets) == 8, (
-              "Expected exactly eight statistics assets."
-          )
+          if EXPECTED_SVG_COUNT != 8:
+
+              raise RuntimeError(
+                  "Expected exactly eight statistics assets."
+              )
+
+          if len(expected_assets) != EXPECTED_SVG_COUNT:
+
+              raise RuntimeError(
+                  "Invalid statistics asset configuration."
+              )
 
           print("[SUCCESS] Statistics configuration validated.")
+
+          print(f"Engine Version: {__version__}")
+
           print(f"Username: {settings.username}")
+
           print(f"Themes: {', '.join(settings.themes)}")
-          print(f"Request interval: {settings.request_interval}s")
+
+          print(
+              f"Request interval: "
+              f"{settings.request_interval}s"
+          )
+
           print(f"Maximum retries: {settings.max_retries}")
+
           print(f"Expected SVG assets: {len(expected_assets)}")
 
           PYTHON
 
 
       # ---------------------------------------------------
-      # 06. Execute Automated Regression Tests
+      # 06. Validate Repository Exclusion Policy
+      # ---------------------------------------------------
+
+      - name: Validate Repository Exclusion Policy
+
+        shell: bash
+
+        run: |
+
+          python - <<'PYTHON'
+
+          import sys
+
+          sys.path.insert(0, "scripts")
+
+          from statistics_engine.config import get_settings
+
+          settings = get_settings()
+
+          settings.validate()
+
+          print("=" * 70)
+
+          print("REPOSITORY EXCLUSION POLICY")
+
+          print("=" * 70)
+
+          print(
+              "Configured exclusions: "
+              f"{settings.excluded_repository_count}"
+          )
+
+          for full_name, reason in sorted(
+              settings.excluded_repositories.items()
+          ):
+
+              expected_reason = reason.strip()
+
+              variants = (
+                  full_name,
+                  full_name.lower(),
+                  full_name.upper(),
+              )
+
+              for variant in variants:
+
+                  if not settings.is_repository_excluded(
+                      variant
+                  ):
+
+                      raise RuntimeError(
+                          "Case-insensitive exclusion "
+                          "validation failed."
+                      )
+
+                  actual_reason = (
+                      settings.get_repository_exclusion_reason(
+                          variant
+                      )
+                  )
+
+                  if actual_reason != expected_reason:
+
+                      raise RuntimeError(
+                          "Repository exclusion reason "
+                          "validation failed."
+                      )
+
+              print(
+                  f"[VALID] {full_name} "
+                  f"| reason={expected_reason}"
+              )
+
+          print()
+
+          print("Policy: Explicit exclusions only")
+
+          print("Unknown repository blocks: Fail generation")
+
+          print("Contribution statistics: Independent")
+
+          print(
+              "[SUCCESS] Repository exclusion policy validated."
+          )
+
+          PYTHON
+
+
+      # ---------------------------------------------------
+      # 07. Execute Automated Regression Tests
       # ---------------------------------------------------
 
       - name: Run Automated Regression Tests
 
+        id: regression-tests
+
+        shell: bash
+
         run: |
 
-          python -m unittest discover -s tests -v
+          set -euo pipefail
+
+          python -m unittest discover -s tests -v \
+            2>&1 | tee "${RUNNER_TEMP}/statistics-tests.log"
+
+          python - <<'PYTHON'
+
+          import os
+          import re
+
+          from pathlib import Path
+
+          log_path = (
+              Path(os.environ["RUNNER_TEMP"])
+              / "statistics-tests.log"
+          )
+
+          content = log_path.read_text(
+              encoding="utf-8"
+          )
+
+          match = re.search(
+              r"^Ran (\d+) tests? in ",
+              content,
+              re.MULTILINE,
+          )
+
+          if match is None:
+
+              raise RuntimeError(
+                  "Unable to determine regression test count."
+              )
+
+          test_count = int(match.group(1))
+
+          if test_count < 83:
+
+              raise RuntimeError(
+                  f"Expected at least 83 regression tests. "
+                  f"Actual: {test_count}."
+              )
+
+          with open(
+              os.environ["GITHUB_OUTPUT"],
+              "a",
+              encoding="utf-8",
+          ) as output:
+
+              output.write(
+                  f"test_count={test_count}\n"
+              )
+
+          print(
+              f"[SUCCESS] Executed {test_count} regression tests."
+          )
+
+          PYTHON
 
 
       # ---------------------------------------------------
-      # 07. Quality Gate Success Summary
+      # 08. Quality Gate Success Summary
       # ---------------------------------------------------
 
       - name: Generate Quality Gate Summary
@@ -228,6 +420,10 @@ jobs:
 
         shell: bash
 
+        env:
+
+          TEST_COUNT: ${{ steps.regression-tests.outputs.test_count }}
+
         run: |
 
           {
@@ -235,10 +431,13 @@ jobs:
             echo ""
             echo "| Validation | Status |"
             echo "|---|---|"
+            echo "| Engine Version | ${EXPECTED_ENGINE_VERSION} |"
             echo "| Python Environment | Passed |"
             echo "| Source Compilation | Passed |"
             echo "| Configuration Validation | Passed |"
+            echo "| Repository Exclusion Policy | Passed |"
             echo "| Automated Regression Tests | Passed |"
+            echo "| Executed Tests | ${TEST_COUNT} |"
             echo ""
             echo "The statistics engine passed the quality gate."
 
@@ -246,7 +445,7 @@ jobs:
 
 
       # ---------------------------------------------------
-      # 08. Quality Gate Failure Summary
+      # 09. Quality Gate Failure Summary
       # ---------------------------------------------------
 
       - name: Generate Quality Gate Failure Summary
@@ -264,7 +463,15 @@ jobs:
             echo ""
             echo "Statistics generation and publishing are blocked."
             echo ""
-            echo "Review the failed validation step before retrying."
+            echo "### Validation Checklist"
+            echo ""
+            echo "- Verify the engine version."
+            echo "- Review Python compilation errors."
+            echo "- Review configuration validation."
+            echo "- Verify repository exclusion settings."
+            echo "- Review failed regression tests."
+            echo ""
+            echo "Resolve the failed validation step before retrying."
 
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -346,7 +553,19 @@ jobs:
 
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+        shell: bash
+
         run: |
+
+          set -euo pipefail
+
+          if [[ -z "${GITHUB_TOKEN:-}" ]]; then
+
+            echo "::error::GitHub authentication token is unavailable."
+
+            exit 3
+
+          fi
 
           python scripts/generate-statistics.py --check
 
@@ -363,16 +582,290 @@ jobs:
 
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+        shell: bash
+
         run: |
 
-          python scripts/generate-statistics.py
+          set -euo pipefail
+
+          python scripts/generate-statistics.py \
+            2>&1 | tee "${RUNNER_TEMP}/statistics-generation.log"
 
 
       # ---------------------------------------------------
-      # 06. Validate Generated Assets
+      # 06. Validate Repository Coverage
+      # ---------------------------------------------------
+
+      - name: Validate Repository Coverage
+
+        id: repository-coverage
+
+        shell: bash
+
+        run: |
+
+          python - <<'PYTHON'
+
+          import math
+          import os
+          import re
+
+          from pathlib import Path
+
+          log_path = (
+              Path(os.environ["RUNNER_TEMP"])
+              / "statistics-generation.log"
+          )
+
+          if not log_path.is_file():
+
+              raise RuntimeError(
+                  "Statistics generation log is unavailable."
+              )
+
+          content = log_path.read_text(
+              encoding="utf-8"
+          )
+
+          if "STATISTICS GENERATION SUMMARY" not in content:
+
+              raise RuntimeError(
+                  "Statistics generation summary is missing."
+              )
+
+          summary = content.rsplit(
+              "STATISTICS GENERATION SUMMARY",
+              1,
+          )[1]
+
+          def read_field(name):
+
+              matches = re.findall(
+                  rf"^{re.escape(name)}[ \t]*:[ \t]*([^\r\n]+)$",
+                  summary,
+                  re.MULTILINE,
+              )
+
+              if len(matches) != 1:
+
+                  raise RuntimeError(
+                      f"Missing or ambiguous coverage field: {name}"
+                  )
+
+              return matches[0].strip()
+
+          def read_count(name):
+
+              value = read_field(name).replace(",", "")
+
+              if not re.fullmatch(r"[0-9]+", value):
+
+                  raise RuntimeError(
+                      f"Invalid numeric coverage field: {name}"
+                  )
+
+              return int(value)
+
+          configured = read_count(
+              "Configured Exclusions"
+          )
+
+          eligible = read_count(
+              "Eligible Repositories"
+          )
+
+          included = read_count(
+              "Included Repositories"
+          )
+
+          excluded = read_count(
+              "Actual Exclusions"
+          )
+
+          accounted = read_count(
+              "Accounted Repositories"
+          )
+
+          unaccounted = read_count(
+              "Unaccounted Repositories"
+          )
+
+          reported_coverage = read_field(
+              "Repository Coverage"
+          )
+
+          reported_exclusion = read_field(
+              "Exclusion Percentage"
+          )
+
+          complete = read_field(
+              "Complete Accounting"
+          )
+
+          full_coverage = read_field(
+              "Full Repository Coverage"
+          )
+
+          if included + excluded != eligible:
+
+              raise RuntimeError(
+                  "Repository coverage accounting is incomplete."
+              )
+
+          if accounted != eligible or unaccounted != 0:
+
+              raise RuntimeError(
+                  "Unaccounted repositories were detected."
+              )
+
+          if excluded > configured:
+
+              raise RuntimeError(
+                  "Actual exclusions exceed configured exclusions."
+              )
+
+          if complete != "YES":
+
+              raise RuntimeError(
+                  "Repository accounting was not completed."
+              )
+
+          def validate_percentage(
+              label,
+              reported,
+              numerator,
+          ):
+
+              if eligible == 0:
+
+                  if reported != "N/A":
+
+                      raise RuntimeError(
+                          f"{label} must be N/A "
+                          "when no repositories are eligible."
+                      )
+
+                  return
+
+              if not re.fullmatch(
+                  r"[0-9]+(?:\.[0-9]+)?%",
+                  reported,
+              ):
+
+                  raise RuntimeError(
+                      f"Invalid percentage: {label}"
+                  )
+
+              actual = float(
+                  reported.removesuffix("%")
+              )
+
+              expected = (
+                  numerator / eligible * 100
+              )
+
+              if not math.isclose(
+                  actual,
+                  expected,
+                  rel_tol=0.0,
+                  abs_tol=0.005001,
+              ):
+
+                  raise RuntimeError(
+                      f"Inconsistent percentage: {label}"
+                  )
+
+          validate_percentage(
+              "Repository Coverage",
+              reported_coverage,
+              included,
+          )
+
+          validate_percentage(
+              "Exclusion Percentage",
+              reported_exclusion,
+              excluded,
+          )
+
+          expected_full_coverage = (
+              "N/A"
+              if eligible == 0
+              else (
+                  "YES"
+                  if excluded == 0
+                  else "NO"
+              )
+          )
+
+          if full_coverage != expected_full_coverage:
+
+              raise RuntimeError(
+                  "Invalid full repository coverage status."
+              )
+
+          values = {
+
+              "configured_exclusions": configured,
+
+              "eligible_repositories": eligible,
+
+              "included_repositories": included,
+
+              "actual_exclusions": excluded,
+
+              "accounted_repositories": accounted,
+
+              "unaccounted_repositories": unaccounted,
+
+              "coverage_percentage": reported_coverage,
+
+              "exclusion_percentage": reported_exclusion,
+
+              "complete_accounting": complete,
+
+              "full_coverage": full_coverage,
+          }
+
+          with open(
+              os.environ["GITHUB_OUTPUT"],
+              "a",
+              encoding="utf-8",
+          ) as output:
+
+              for key, value in values.items():
+
+                  output.write(
+                      f"{key}={value}\n"
+                  )
+
+          print("=" * 70)
+
+          print("VALIDATED REPOSITORY COVERAGE")
+
+          print("=" * 70)
+
+          for key, value in values.items():
+
+              print(
+                  f"{key}: {value}"
+              )
+
+          print()
+
+          print(
+              "[SUCCESS] Repository coverage validated."
+          )
+
+          PYTHON
+
+
+      # ---------------------------------------------------
+      # 07. Validate Generated Assets
       # ---------------------------------------------------
 
       - name: Validate Generated SVG Assets
+
+        id: validate-assets
 
         shell: bash
 
@@ -408,15 +901,19 @@ jobs:
           )
 
           expected = {
+
               f"{card}-{theme}.svg"
+
               for theme in themes
+
               for card in cards
           }
 
           actual = {
+
               path.name
-              for path in directory.glob("*.svg")
-              if path.is_file()
+
+              for path in directory.iterdir()
           }
 
           missing = expected - actual
@@ -436,6 +933,12 @@ jobs:
           for filename in sorted(expected):
 
               path = directory / filename
+
+              if not path.is_file() or path.is_symlink():
+
+                  raise RuntimeError(
+                      f"Invalid SVG file: {filename}"
+                  )
 
               size = path.stat().st_size
 
@@ -468,19 +971,35 @@ jobs:
                   f"{size:,} bytes"
               )
 
+          with open(
+              os.environ["GITHUB_OUTPUT"],
+              "a",
+              encoding="utf-8",
+          ) as output:
+
+              output.write(
+                  f"asset_count={len(expected)}\n"
+              )
+
+              output.write(
+                  f"total_bytes={total_bytes}\n"
+              )
+
           print()
 
           print(f"Generated SVGs: {len(expected)}")
 
           print(f"Total Size: {total_bytes:,} bytes")
 
-          print("[SUCCESS] All statistics assets validated.")
+          print(
+              "[SUCCESS] All statistics assets validated."
+          )
 
           PYTHON
 
 
       # ---------------------------------------------------
-      # 07. Publish Statistics
+      # 08. Publish Statistics
       # ---------------------------------------------------
 
       - name: Publish Statistics Assets
@@ -509,7 +1028,7 @@ jobs:
 
 
       # ---------------------------------------------------
-      # 08. Workflow Success Summary
+      # 09. Workflow Success Summary
       # ---------------------------------------------------
 
       - name: Generate Workflow Summary
@@ -518,7 +1037,35 @@ jobs:
 
         shell: bash
 
+        env:
+
+          CONFIGURED_EXCLUSIONS: ${{ steps.repository-coverage.outputs.configured_exclusions }}
+
+          ELIGIBLE_REPOSITORIES: ${{ steps.repository-coverage.outputs.eligible_repositories }}
+
+          INCLUDED_REPOSITORIES: ${{ steps.repository-coverage.outputs.included_repositories }}
+
+          ACTUAL_EXCLUSIONS: ${{ steps.repository-coverage.outputs.actual_exclusions }}
+
+          ACCOUNTED_REPOSITORIES: ${{ steps.repository-coverage.outputs.accounted_repositories }}
+
+          UNACCOUNTED_REPOSITORIES: ${{ steps.repository-coverage.outputs.unaccounted_repositories }}
+
+          COVERAGE_PERCENTAGE: ${{ steps.repository-coverage.outputs.coverage_percentage }}
+
+          EXCLUSION_PERCENTAGE: ${{ steps.repository-coverage.outputs.exclusion_percentage }}
+
+          COMPLETE_ACCOUNTING: ${{ steps.repository-coverage.outputs.complete_accounting }}
+
+          FULL_COVERAGE: ${{ steps.repository-coverage.outputs.full_coverage }}
+
+          ASSET_COUNT: ${{ steps.validate-assets.outputs.asset_count }}
+
+          TOTAL_BYTES: ${{ steps.validate-assets.outputs.total_bytes }}
+
         run: |
+
+          set -euo pipefail
 
           ENGINE_VERSION=$(python scripts/generate-statistics.py --version)
 
@@ -535,9 +1082,29 @@ jobs:
             echo "| REST API | Verified |"
             echo "| GraphQL API | Verified |"
             echo "| Themes | Dark / Light |"
-            echo "| Generated Assets | 8 |"
+            echo "| Generated Assets | ${ASSET_COUNT} |"
+            echo "| Total Size | ${TOTAL_BYTES} bytes |"
             echo "| Publish Branch | statistics |"
             echo "| Status | Success |"
+            echo ""
+            echo "### Repository Statistics Coverage"
+            echo ""
+            echo "| Metric | Value |"
+            echo "|---|---:|"
+            echo "| Configured Exclusions | ${CONFIGURED_EXCLUSIONS} |"
+            echo "| Eligible Repositories | ${ELIGIBLE_REPOSITORIES} |"
+            echo "| Included Repositories | ${INCLUDED_REPOSITORIES} |"
+            echo "| Actual Exclusions | ${ACTUAL_EXCLUSIONS} |"
+            echo "| Accounted Repositories | ${ACCOUNTED_REPOSITORIES} |"
+            echo "| Unaccounted Repositories | ${UNACCOUNTED_REPOSITORIES} |"
+            echo "| Repository Coverage | ${COVERAGE_PERCENTAGE} |"
+            echo "| Exclusion Percentage | ${EXCLUSION_PERCENTAGE} |"
+            echo "| Complete Accounting | ${COMPLETE_ACCOUNTING} |"
+            echo "| Full Repository Coverage | ${FULL_COVERAGE} |"
+            echo ""
+            echo "Coverage measures repository counts, not source code bytes."
+            echo ""
+            echo "Account-wide contribution metrics remain independent."
             echo ""
             echo "### Generated SVG Assets"
             echo ""
@@ -557,7 +1124,7 @@ jobs:
 
 
       # ---------------------------------------------------
-      # 09. Workflow Failure Summary
+      # 10. Workflow Failure Summary
       # ---------------------------------------------------
 
       - name: Generate Failure Summary
@@ -579,12 +1146,22 @@ jobs:
             echo "- Check the HTTP status code."
             echo "- Review GitHub request identifiers."
             echo "- Verify authentication and permissions."
+            echo "- Check structured repository block diagnostics."
+            echo "- Review the explicit repository exclusion policy."
+            echo "- Verify repository coverage accounting."
             echo "- Check primary and secondary rate limits."
             echo "- Review retry attempts and waiting periods."
             echo "- Verify SVG validation results."
             echo ""
+            echo "### Repository Access Policy"
+            echo ""
+            echo "- Explicitly excluded repositories are not queried for languages."
+            echo "- Unexpected repository blocks fail generation."
+            echo "- Unknown permission errors are not silently ignored."
+            echo "- Repository exclusions do not alter account-wide contributions."
+            echo ""
             echo "Publishing is skipped if generation or validation fails."
             echo ""
-            echo "No incomplete statistics should be published."
+            echo "Review the failed step before retrying."
 
           } >> "$GITHUB_STEP_SUMMARY"

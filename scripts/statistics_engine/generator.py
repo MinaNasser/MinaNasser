@@ -3,13 +3,15 @@ Statistics Generator.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
-Version: 1.0.1
+Version: 1.0.2
 
 Responsibilities:
 - Statistics generation orchestration
 - GitHub data retrieval
 - Authentication validation
 - API rate limit validation
+- Explicit repository exclusion policy
+- Repository coverage reporting
 - Repository progress diagnostics
 - Analytics processing
 - SVG rendering
@@ -46,6 +48,7 @@ from .analytics import StatisticsAnalytics
 
 from .models import (
     RepositoryStatistics,
+    RepositoryCoverage,
     StatisticsSnapshot,
 )
 
@@ -331,7 +334,34 @@ class StatisticsGenerator:
         return repositories
 
     # =====================================================
-    # 08. Fetch Repository Language Statistics
+    # 08. Prepare Repository Coverage
+    # =====================================================
+
+    def prepare_repositories(
+        self,
+        repositories: tuple[RepositoryStatistics, ...],
+    ) -> tuple[tuple[RepositoryStatistics, ...], RepositoryCoverage]:
+        """Apply explicit exclusions before any language requests."""
+
+        included, coverage = self.analytics.apply_repository_exclusions(
+            repositories
+        )
+
+        self.analytics.validate_repository_coverage(included, coverage)
+
+        for exclusion in coverage.excluded_repositories:
+            self.log(
+                f"Explicitly excluded: {exclusion.full_name} | "
+                f"Reason: {exclusion.reason}",
+                "WARNING",
+            )
+
+        self.log(coverage.summary)
+
+        return included, coverage
+
+    # =====================================================
+    # Repository Language Enrichment
     # =====================================================
 
     def enrich_repositories(
@@ -341,6 +371,14 @@ class StatisticsGenerator:
 
         started_at = perf_counter()
 
+        # Reject excluded repositories before making any language request.
+        for repository in repositories:
+            if self.settings.is_repository_excluded(repository.full_name):
+                raise GitHubResponseError(
+                    "Excluded repository passed to language enrichment: "
+                    f"{repository.full_name}"
+                )
+
         total_repositories = len(
             repositories
         )
@@ -348,7 +386,7 @@ class StatisticsGenerator:
         if total_repositories == 0:
 
             self.log(
-                "No eligible repositories found.",
+                "No included repositories to enrich.",
                 "WARNING",
             )
 
@@ -565,6 +603,9 @@ class StatisticsGenerator:
 
         repositories = self.fetch_repositories()
 
+        # Apply explicit exclusions before estimating quota or fetching languages.
+        repositories, coverage = self.prepare_repositories(repositories)
+
         # Step 03 — Validate remaining REST API quota.
         #
         # Reserve requests for repository languages
@@ -587,6 +628,14 @@ class StatisticsGenerator:
                 repositories
             )
         )
+
+        # Verify enrichment preserved the exact included repository identities.
+        if tuple(repo.full_name.casefold() for repo in enriched_repositories) != tuple(
+            repo.full_name.casefold() for repo in repositories
+        ):
+            raise GitHubResponseError("Repository identities changed during enrichment.")
+
+        self.analytics.validate_repository_coverage(enriched_repositories, coverage)
 
         # Step 05 — Contribution statistics.
 
@@ -614,9 +663,14 @@ class StatisticsGenerator:
             contributions=contributions,
 
             end_date=end_date,
+
+            repository_coverage=coverage,
         )
 
         # Step 07 — Snapshot validation.
+
+        if snapshot.repository_coverage != coverage:
+            raise GitHubResponseError("Snapshot repository coverage mismatch.")
 
         if snapshot.calendar is None:
 

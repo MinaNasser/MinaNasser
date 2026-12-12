@@ -1,9 +1,9 @@
-
 """
 Statistics SVG Rendering Engine.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
+Version: 1.0.2
 
 Responsibilities:
 - GitHub statistics cards
@@ -31,11 +31,11 @@ from .themes import Theme, get_theme, get_contribution_color
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 
 CARD_WIDTH = 480
-CARD_HEIGHT = 300
+CARD_HEIGHT = 330
 
 WIDE_CARD_WIDTH = 980
 STREAK_HEIGHT = 210
-ACTIVITY_HEIGHT = 245
+ACTIVITY_HEIGHT = 270
 
 PADDING = 24
 
@@ -430,6 +430,29 @@ class SVGRenderer:
             ),
         ]
 
+    def repository_coverage_note(
+        self,
+        snapshot: StatisticsSnapshot,
+        y: int,
+    ) -> str:
+        coverage = snapshot.repository_coverage
+
+        if coverage is None:
+            label = "Repository coverage unavailable"
+        elif not coverage.eligible_repositories:
+            label = "No eligible repositories"
+        else:
+            label = (
+                f"{coverage.included_repositories:,}/"
+                f"{coverage.eligible_repositories:,} eligible repos included"
+                f" | {coverage.excluded_repository_count:,} excluded"
+            )
+
+        return self.text(
+            PADDING, y, label, size=10,
+            color=self.theme.muted,
+        )
+
     # =====================================================
     # 10. Statistics Row
     # =====================================================
@@ -487,7 +510,7 @@ class SVGRenderer:
 
         content = self.header(
             title="GitHub Statistics",
-            subtitle="Public owned repos / recent contributions",
+            subtitle="Included public repos / account contributions",
             icon_name="activity",
             width=width,
         )
@@ -519,7 +542,7 @@ class SVGRenderer:
             ),
 
             (
-                "Public Non-Fork Repositories",
+                "Included Public Repositories",
                 stats.total_repositories,
                 "repository",
             ),
@@ -552,6 +575,8 @@ class SVGRenderer:
                 )
             )
 
+        content.append(self.repository_coverage_note(snapshot, height - 47))
+
         content.extend(
             self.footer(width, height, snapshot)
         )
@@ -574,13 +599,13 @@ class SVGRenderer:
     ) -> str:
 
         width = CARD_WIDTH
-        height = CARD_HEIGHT
+        height = max(CARD_HEIGHT, 228 + ((len(snapshot.languages) + 1) // 2) * 34)
 
         languages = snapshot.languages
 
         content = self.header(
             title="Top Languages",
-            subtitle="Public repository code distribution by bytes",
+            subtitle="Included public repository code bytes",
             icon_name="code",
             width=width,
         )
@@ -723,12 +748,14 @@ class SVGRenderer:
 
                 self.text(
                     PADDING,
-                    247,
+                    height - 66,
                     "Language share is not a proficiency score.",
                     size=10,
                     color=self.theme.muted,
                 )
             )
+
+        content.append(self.repository_coverage_note(snapshot, height - 47))
 
         content.extend(
             self.footer(width, height, snapshot)
@@ -740,7 +767,8 @@ class SVGRenderer:
             title=f"{snapshot.user.username} Top Languages",
             description=(
                 "Language distribution based on "
-                "public owned repository code bytes."
+                "included public repository code bytes. "
+                + snapshot.data_scope
             ),
             content=content,
         )
@@ -1067,7 +1095,7 @@ class SVGRenderer:
             # Heatmap legend.
 
             legend_x = width - 205
-            legend_y = 84
+            legend_y = 218
 
             content.append(
 
