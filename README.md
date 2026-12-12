@@ -577,37 +577,96 @@ I maintain technical notes and learning resources to document engineering concep
 <!-- =========================================================
      09. GITHUB STATISTICS
 
-     Migration Status:
-     Existing statistics providers are retained until the
-     custom Statistics Engine successfully publishes its
-     first complete set of SVG assets.
+     Provider: Custom Statistics Engine
+     Project: My Engineering Journey
+     Publish Branch: statistics
 
-     Future Publish Branch: statistics
+     Features:
+     - Automated daily updates
+     - Dark & light theme support
+     - Repository coverage reporting
+     - Self-hosted SVG assets
      ========================================================= -->
 
 ## GitHub Statistics
 
 <div align="center">
 
-<img
-    src="https://git-hub-stats-card-generator.vercel.app/api/svg?username=MinaNasser&theme=radical&border_radius=10&hide_border=true"
-    alt="GitHub Statistics"
-    width="49%"
-  />
+  <picture>
+    <source
+      media="(prefers-color-scheme: dark)"
+      srcset="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/github-stats-dark.svg"
+    />
+    <source
+      media="(prefers-color-scheme: light)"
+      srcset="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/github-stats-light.svg"
+    />
+    <img
+      src="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/github-stats-light.svg"
+      alt="GitHub Statistics"
+      width="49%"
+    />
+  </picture>
+  <picture>
+    <source
+      media="(prefers-color-scheme: dark)"
+      srcset="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/top-languages-dark.svg"
+    />
+    <source
+      media="(prefers-color-scheme: light)"
+      srcset="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/top-languages-light.svg"
+    />
+    <img
+      src="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/top-languages-light.svg"
+      alt="Most Used Languages"
+      width="49%"
+    />
+  </picture>
 
-<img
-    src="https://git-hub-stats-card-generator.vercel.app/api/svg?username=MinaNasser&type=languages&theme=radical&border_radius=10&hide_border=true"
-    alt="Most Used Languages"
-    width="49%"
-  />
+  <br/>
+  <br/>
+
+  <picture>
+    <source
+      media="(prefers-color-scheme: dark)"
+      srcset="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/streak-dark.svg"
+    />
+    <source
+      media="(prefers-color-scheme: light)"
+      srcset="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/streak-light.svg"
+    />
+    <img
+      src="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/streak-light.svg"
+      alt="GitHub Contribution Streak"
+      width="100%"
+    />
+  </picture>
+
+  <br/>
+  <br/>
+
+  <picture>
+    <source
+      media="(prefers-color-scheme: dark)"
+      srcset="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/activity-dark.svg"
+    />
+    <source
+      media="(prefers-color-scheme: light)"
+      srcset="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/activity-light.svg"
+    />
+    <img
+      src="https://raw.githubusercontent.com/MinaNasser/MinaNasser/statistics/activity-light.svg"
+      alt="GitHub Contribution Activity"
+      width="100%"
+    />
+  </picture>
 
   <br/>
 
-<img
-    src="https://github-readme-streak-stats-psi-eosin.vercel.app?user=MinaNasser&theme=radical&border_radius=10&hide_border=true&date_format=j%20M%5B%20Y%5D&stroke=00A86B&ring=00A86B"
-    alt="GitHub Contribution Streak"
-    width="70%"
-  />
+  <sub>
+    Powered by My Engineering Journey Statistics Engine.
+    Automatically updated daily using GitHub Actions.
+  </sub>
 
 </div>
 
