@@ -1,16 +1,19 @@
-
 """
 GitHub API Client.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
+Version: 1.0.1
 
 Responsibilities:
 - GitHub REST API integration
 - GitHub GraphQL API integration
 - Authentication
 - Pagination
-- Retry handling
+- Request throttling
+- Retry and exponential backoff
+- Primary and secondary rate limit handling
+- Safe API error diagnostics
 - Public repository filtering
 - Contribution data retrieval
 """
@@ -18,12 +21,16 @@ Responsibilities:
 from __future__ import annotations
 
 import json
+import math
+import random
+import re
 import time
 
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, quote
+from urllib.parse import urlencode, quote, urlsplit
 from urllib.request import Request, urlopen
 
 from .config import Settings, USER_AGENT
@@ -42,12 +49,24 @@ class GitHubAuthenticationError(GitHubAPIError):
     """Authentication failed."""
 
 
+class GitHubPermissionError(GitHubAPIError):
+    """The authenticated client lacks required permissions."""
+
+
 class GitHubRateLimitError(GitHubAPIError):
     """GitHub API rate limit exceeded."""
 
 
 class GitHubResponseError(GitHubAPIError):
     """Invalid or unexpected GitHub response."""
+
+
+class GitHubConnectionError(GitHubAPIError):
+    """GitHub API connection failed."""
+
+
+class GitHubServerError(GitHubAPIError):
+    """GitHub returned a temporary server error."""
 
 
 # =========================================================
@@ -103,18 +122,106 @@ class GitHubClient:
 
         self.settings.validate()
 
+        self._last_request_started_at: float | None = None
+
     # =====================================================
-    # 04. Request Headers
+    # 04. Logging
+    # =====================================================
+
+    @staticmethod
+    def log(
+        message: str,
+        level: str = "INFO",
+    ) -> None:
+
+        print(
+            f"[{level}] {message}",
+            flush=True,
+        )
+
+    # =====================================================
+    # 05. Sensitive Data Protection
+    # =====================================================
+
+    def _sanitize(
+        self,
+        value: Any,
+        max_length: int = 1000,
+    ) -> str:
+
+        if value is None:
+
+            return ""
+
+        text = str(value)
+
+        # Remove the configured authentication token.
+
+        if self.settings.token:
+
+            text = text.replace(
+                self.settings.token,
+                "[REDACTED]",
+            )
+
+        # Remove recognizable GitHub token formats.
+
+        text = re.sub(
+            r"\b(?:gh[pousr]_[A-Za-z0-9_]+"
+            r"|github_pat_[A-Za-z0-9_]+)\b",
+            "[REDACTED]",
+            text,
+        )
+
+        # Remove Bearer credentials.
+
+        text = re.sub(
+            r"(?i)\bBearer\s+[^\s,;]+",
+            "Bearer [REDACTED]",
+            text,
+        )
+
+        # Prevent multiline log injection.
+
+        text = " ".join(
+            text.split()
+        )
+
+        return text[:max_length]
+
+    # =====================================================
+    # 06. Safe Endpoint Identification
+    # =====================================================
+
+    def _safe_endpoint(
+        self,
+        url: str,
+    ) -> str:
+
+        parsed = urlsplit(url)
+
+        # Never include query parameters or credentials.
+
+        return self._sanitize(
+            parsed.path or "/"
+        )
+
+    # =====================================================
+    # 07. Request Headers
     # =====================================================
 
     def _headers(self) -> dict[str, str]:
 
         headers = {
+
             "Accept": "application/vnd.github+json",
+
             "User-Agent": USER_AGENT,
+
             "X-GitHub-Api-Version": (
                 self.settings.api_version
             ),
+
             "Content-Type": "application/json",
         }
 
@@ -127,40 +234,514 @@ class GitHubClient:
         return headers
 
     # =====================================================
-    # 05. Retry Delay
+    # 08. Request Throttling
+    # =====================================================
+
+    def _throttle(self) -> None:
+
+        interval = self.settings.request_interval
+
+        if (
+            interval > 0
+            and self._last_request_started_at is not None
+        ):
+
+            elapsed = (
+                time.monotonic()
+                - self._last_request_started_at
+            )
+
+            remaining = interval - elapsed
+
+            if remaining > 0:
+
+                time.sleep(remaining)
+
+        self._last_request_started_at = (
+            time.monotonic()
+        )
+
+    # =====================================================
+    # 09. HTTP Error Response Parsing
+    # =====================================================
+
+    @staticmethod
+    def _read_error_response(
+        error: HTTPError,
+    ) -> dict[str, Any]:
+
+        try:
+
+            raw_data = error.read(65_536)
+
+            if not raw_data:
+
+                return {}
+
+            response = json.loads(
+                raw_data.decode("utf-8")
+            )
+
+            if isinstance(response, dict):
+
+                return response
+
+        except (
+            OSError,
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+            ValueError,
+        ):
+
+            pass
+
+        return {}
+
+    # =====================================================
+    # 10. Numeric Header Parsing
+    # =====================================================
+
+    @staticmethod
+    def _parse_number(
+        value: Any,
+    ) -> float | None:
+
+        if value is None:
+
+            return None
+
+        try:
+
+            number = float(value)
+
+        except (
+            TypeError,
+            ValueError,
+            OverflowError,
+        ):
+
+            return None
+
+        if not math.isfinite(number):
+
+            return None
+
+        return number
+
+    # =====================================================
+    # 11. Retry-After Parsing
+    # =====================================================
+
+    def _get_retry_after(
+        self,
+        headers: Any,
+    ) -> float | None:
+
+        if headers is None:
+
+            return None
+
+        value = headers.get(
+            "Retry-After"
+        )
+
+        if value is None:
+
+            return None
+
+        # Retry-After may contain seconds.
+
+        seconds = self._parse_number(value)
+
+        if seconds is not None:
+
+            return max(0.0, seconds)
+
+        # Retry-After may also contain an HTTP date.
+
+        try:
+
+            retry_at = parsedate_to_datetime(
+                str(value)
+            )
+
+            if retry_at.tzinfo is None:
+
+                retry_at = retry_at.replace(
+                    tzinfo=timezone.utc
+                )
+
+            seconds = (
+                retry_at
+                - datetime.now(timezone.utc)
+            ).total_seconds()
+
+            return max(0.0, seconds)
+
+        except (
+            TypeError,
+            ValueError,
+            OverflowError,
+        ):
+
+            return None
+
+    # =====================================================
+    # 12. Primary Rate Limit Reset
+    # =====================================================
+
+    def _get_rate_limit_reset_delay(
+        self,
+        headers: Any,
+    ) -> float | None:
+
+        if headers is None:
+
+            return None
+
+        reset_timestamp = self._parse_number(
+
+            headers.get(
+                "X-RateLimit-Reset"
+            )
+        )
+
+        if reset_timestamp is None:
+
+            return None
+
+        return (
+
+            max(
+                0.0,
+                reset_timestamp - time.time(),
+            )
+
+            + self.settings.rate_limit_reset_buffer
+        )
+
+    # =====================================================
+    # 13. Rate Limit Classification
+    # =====================================================
+
+    def _classify_rate_limit(
+        self,
+        status: int,
+        headers: Any,
+        message: str,
+    ) -> str | None:
+
+        if status not in (403, 429):
+
+            return None
+
+        remaining = None
+
+        retry_after = None
+
+        if headers is not None:
+
+            remaining = headers.get(
+                "X-RateLimit-Remaining"
+            )
+
+            retry_after = headers.get(
+                "Retry-After"
+            )
+
+        normalized_message = (
+            message.casefold()
+        )
+
+        # Primary rate limit.
+
+        if self._parse_number(remaining) == 0:
+
+            return "primary"
+
+        # Secondary rate limit.
+
+        secondary_indicators = (
+
+            "secondary rate limit",
+
+            "secondary rate limits",
+
+            "abuse detection",
+
+            "abuse rate limit",
+
+            "too many requests",
+        )
+
+        if any(
+
+            indicator in normalized_message
+
+            for indicator in secondary_indicators
+        ):
+
+            return "secondary"
+
+        # Explicit primary limit response.
+
+        if "api rate limit exceeded" in normalized_message:
+
+            return "primary"
+
+        # HTTP 429 is a rate limit response.
+
+        if status == 429:
+
+            return "secondary"
+
+        # GitHub may include Retry-After with HTTP 403.
+
+        if retry_after is not None:
+
+            return "secondary"
+
+        # Other HTTP 403 responses are treated as
+        # permission failures, not rate limits.
+
+        return None
+
+    # =====================================================
+    # 14. Exponential Backoff
+    # =====================================================
+
+    def _exponential_backoff(
+        self,
+        attempt: int,
+        initial_delay: float,
+    ) -> float:
+
+        return initial_delay * (2 ** attempt)
+
+    # =====================================================
+    # 15. Retry Delay Calculation
     # =====================================================
 
     def _retry_delay(
         self,
         attempt: int,
         headers: Any = None,
+        rate_limit: str | None = None,
     ) -> float:
 
-        if headers:
-
-            retry_after = headers.get(
-                "Retry-After"
-            )
-
-            if retry_after:
-
-                try:
-
-                    return min(
-                        60.0,
-                        max(0.0, float(retry_after)),
-                    )
-
-                except ValueError:
-                    pass
-
-        return min(
-            60.0,
-            self.settings.retry_delay * (2 ** attempt),
+        retry_after = self._get_retry_after(
+            headers
         )
 
+        if rate_limit == "primary":
+
+            reset_delay = (
+                self._get_rate_limit_reset_delay(
+                    headers
+                )
+            )
+
+            available_delays = [
+
+                delay
+
+                for delay in (
+                    retry_after,
+                    reset_delay,
+                )
+
+                if delay is not None
+            ]
+
+            if not available_delays:
+
+                raise GitHubRateLimitError(
+                    "Primary rate limit exceeded, "
+                    "but no valid reset time is available."
+                )
+
+            delay = max(available_delays)
+
+        elif rate_limit == "secondary":
+
+            if retry_after is not None:
+
+                delay = retry_after
+
+            else:
+
+                delay = self._exponential_backoff(
+
+                    attempt,
+
+                    self.settings.secondary_rate_limit_delay,
+                )
+
+        else:
+
+            delay = self._exponential_backoff(
+
+                attempt,
+
+                self.settings.retry_delay,
+            )
+
+            if retry_after is not None:
+
+                delay = max(
+                    delay,
+                    retry_after,
+                )
+
+        # Never retry earlier than the required delay.
+
+        if delay > self.settings.max_retry_delay:
+
+            raise GitHubRateLimitError(
+
+                f"Required retry delay ({delay:.1f}s) "
+
+                "exceeds the configured maximum "
+
+                f"({self.settings.max_retry_delay:.1f}s). "
+                "Stopping instead of retrying prematurely."
+            )
+
+        # Add positive jitter without exceeding the
+        # configured maximum retry delay.
+
+        available_jitter = min(
+
+            self.settings.retry_jitter,
+
+            max(
+                0.0,
+                self.settings.max_retry_delay - delay,
+            ),
+        )
+
+        if available_jitter > 0:
+
+            delay += random.uniform(
+                0.0,
+                available_jitter,
+            )
+
+        return delay
+
     # =====================================================
-    # 06. HTTP Request
+    # 16. HTTP Error Diagnostics
+    # =====================================================
+
+    def _build_error_details(
+        self,
+        status: int,
+        endpoint: str,
+        headers: Any,
+        message: str,
+        documentation_url: str = "",
+    ) -> str:
+
+        details = [
+
+            f"HTTP {status}",
+
+            f"endpoint={endpoint}",
+        ]
+
+        if message:
+
+            details.append(
+                f"message={self._sanitize(message)}"
+            )
+
+        diagnostic_headers = {
+
+            "X-GitHub-Request-Id": "request_id",
+
+            "X-RateLimit-Remaining": "rate_remaining",
+
+            "X-RateLimit-Limit": "rate_limit",
+
+            "X-RateLimit-Reset": "rate_reset",
+
+            "X-RateLimit-Resource": "rate_resource",
+
+            "Retry-After": "retry_after",
+        }
+
+        if headers is not None:
+
+            for header, label in diagnostic_headers.items():
+
+                value = headers.get(header)
+
+                if value is not None:
+
+                    details.append(
+
+                        f"{label}="
+                        f"{self._sanitize(value, 200)}"
+                    )
+
+        if documentation_url:
+
+            details.append(
+
+                "documentation="
+                f"{self._sanitize(documentation_url, 500)}"
+            )
+
+        return " | ".join(details)
+
+    # =====================================================
+    # 17. Retry Execution
+    # =====================================================
+
+    def _wait_before_retry(
+        self,
+        attempt: int,
+        endpoint: str,
+        reason: str,
+        headers: Any = None,
+        rate_limit: str | None = None,
+    ) -> None:
+
+        try:
+
+            delay = self._retry_delay(
+
+                attempt=attempt,
+
+                headers=headers,
+
+                rate_limit=rate_limit,
+            )
+
+        except GitHubRateLimitError as error:
+
+            raise GitHubRateLimitError(
+
+                f"{error} | endpoint={endpoint} "
+                f"| reason={self._sanitize(reason)}"
+
+            ) from None
+
+        self.log(
+
+            f"Retry {attempt + 1}/"
+            f"{self.settings.max_retries} "
+            f"in {delay:.2f}s | "
+            f"endpoint={endpoint} | "
+            f"reason={self._sanitize(reason)}",
+
+            "WARNING",
+        )
+
+        time.sleep(delay)
+
+    # =====================================================
+    # 18. HTTP Request
     # =====================================================
 
     def _request(
@@ -172,6 +753,8 @@ class GitHubClient:
 
         body = None
 
+        endpoint = self._safe_endpoint(url)
+
         if payload is not None:
 
             body = json.dumps(
@@ -182,18 +765,27 @@ class GitHubClient:
 
         for attempt in range(attempts):
 
+            self._throttle()
+
             request = Request(
+
                 url=url,
+
                 data=body,
+
                 headers=self._headers(),
+
                 method=method,
             )
 
             try:
 
                 with urlopen(
+
                     request,
+
                     timeout=self.settings.request_timeout,
+
                 ) as response:
 
                     raw_data = response.read()
@@ -207,58 +799,138 @@ class GitHubClient:
                     except (
                         UnicodeDecodeError,
                         json.JSONDecodeError,
-                    ) as error:
+                    ):
 
                         raise GitHubResponseError(
-                            "GitHub returned invalid JSON."
-                        ) from error
+
+                            "GitHub returned invalid JSON. "
+
+                            f"Endpoint: {endpoint}"
+
+                        ) from None
+
+            # ---------------------------------------------
+            # HTTP Errors
+            # ---------------------------------------------
 
             except HTTPError as error:
 
                 status = error.code
 
-                remaining = error.headers.get(
-                    "X-RateLimit-Remaining"
+                headers = error.headers
+
+                try:
+
+                    response_data = (
+                        self._read_error_response(error)
+                    )
+
+                finally:
+
+                    error.close()
+
+                message = self._sanitize(
+
+                    response_data.get("message")
+                    or error.reason
+                    or "Unknown GitHub API error."
                 )
 
-                retry_after = error.headers.get(
-                    "Retry-After"
+                documentation_url = self._sanitize(
+
+                    response_data.get(
+                        "documentation_url",
+                        "",
+                    )
                 )
+
+                details = self._build_error_details(
+
+                    status=status,
+
+                    endpoint=endpoint,
+
+                    headers=headers,
+
+                    message=message,
+
+                    documentation_url=documentation_url,
+                )
+
+                can_retry = (
+                    attempt < attempts - 1
+                )
+
+                # Authentication failure.
 
                 if status == 401:
 
                     raise GitHubAuthenticationError(
-                        "GitHub authentication failed."
-                    ) from error
 
-                if (
-                    status == 429
-                    or (
-                        status == 403
-                        and (
-                            remaining == "0"
-                            or retry_after is not None
-                        )
+                        "GitHub authentication failed. "
+
+                        f"{details}"
+
+                    ) from None
+
+                # Rate limit classification.
+
+                rate_limit = self._classify_rate_limit(
+
+                    status=status,
+
+                    headers=headers,
+
+                    message=message,
+                )
+
+                if rate_limit is not None:
+
+                    self.log(
+
+                        f"GitHub {rate_limit} rate limit "
+                        f"detected. {details}",
+
+                        "WARNING",
                     )
-                ):
 
-                    if (
-                        remaining != "0"
-                        and attempt < attempts - 1
-                    ):
+                    if can_retry:
 
-                        time.sleep(
-                            self._retry_delay(
-                                attempt,
-                                error.headers,
-                            )
+                        self._wait_before_retry(
+
+                            attempt=attempt,
+
+                            endpoint=endpoint,
+
+                            reason=details,
+
+                            headers=headers,
+
+                            rate_limit=rate_limit,
                         )
 
                         continue
 
                     raise GitHubRateLimitError(
-                        "GitHub API rate limit exceeded."
-                    ) from error
+
+                        f"GitHub {rate_limit} rate limit "
+                        f"exceeded. {details}"
+
+                    ) from None
+
+                # Permission failures are not retried.
+
+                if status == 403:
+
+                    raise GitHubPermissionError(
+
+                        "GitHub API access forbidden. "
+
+                        f"{details}"
+
+                    ) from None
+
+                # Temporary server failures.
 
                 if status in (
                     500,
@@ -267,41 +939,90 @@ class GitHubClient:
                     504,
                 ):
 
-                    if attempt < attempts - 1:
+                    if can_retry:
 
-                        time.sleep(
-                            self._retry_delay(attempt)
+                        self._wait_before_retry(
+
+                            attempt=attempt,
+
+                            endpoint=endpoint,
+
+                            reason=details,
+
+                            headers=headers,
                         )
 
                         continue
 
+                    raise GitHubServerError(
+
+                        "GitHub server request failed "
+                        "after all retry attempts. "
+
+                        f"{details}"
+
+                    ) from None
+
+                # Other HTTP failures.
+
                 raise GitHubAPIError(
-                    f"GitHub API request failed: HTTP {status}."
-                ) from error
+
+                    f"GitHub API request failed. {details}"
+
+                ) from None
+
+            # ---------------------------------------------
+            # Network Errors
+            # ---------------------------------------------
 
             except (
                 URLError,
                 TimeoutError,
+                ConnectionError,
             ) as error:
+
+                reason = self._sanitize(
+
+                    getattr(
+                        error,
+                        "reason",
+                        error,
+                    )
+                )
 
                 if attempt < attempts - 1:
 
-                    time.sleep(
-                        self._retry_delay(attempt)
+                    self._wait_before_retry(
+
+                        attempt=attempt,
+
+                        endpoint=endpoint,
+
+                        reason=reason,
                     )
 
                     continue
 
-                raise GitHubAPIError(
-                    "Unable to connect to GitHub API."
-                ) from error
+                raise GitHubConnectionError(
+
+                    "Unable to connect to GitHub API "
+                    "after all retry attempts. "
+
+                    f"Endpoint: {endpoint}. "
+
+                    f"Reason: {reason}"
+
+                ) from None
 
         raise GitHubAPIError(
-            "GitHub API request exhausted all attempts."
+
+            "GitHub API request exhausted all attempts. "
+
+            f"Endpoint: {endpoint}"
         )
 
     # =====================================================
-    # 07. REST API
+    # 19. REST API
     # =====================================================
 
     def rest(
@@ -311,8 +1032,11 @@ class GitHubClient:
     ) -> Any:
 
         url = (
+
             self.settings.api_url.rstrip("/")
+
             + "/"
+
             + endpoint.lstrip("/")
         )
 
@@ -323,7 +1047,95 @@ class GitHubClient:
         return self._request(url)
 
     # =====================================================
-    # 08. GraphQL API
+    # 20. GraphQL Error Diagnostics
+    # =====================================================
+
+    def _format_graphql_errors(
+        self,
+        errors: Any,
+    ) -> str:
+
+        if not isinstance(errors, list):
+
+            return self._sanitize(errors)
+
+        messages: list[str] = []
+
+        for error in errors[:10]:
+
+            if not isinstance(error, dict):
+
+                messages.append(
+                    self._sanitize(error)
+                )
+
+                continue
+
+            message = self._sanitize(
+
+                error.get(
+                    "message",
+                    "Unknown GraphQL error.",
+                )
+            )
+
+            extensions = error.get(
+                "extensions"
+            )
+
+            if not isinstance(extensions, dict):
+
+                extensions = {}
+
+            error_type = (
+
+                error.get("type")
+
+                or extensions.get("type")
+
+                or extensions.get("code")
+            )
+
+            if error_type:
+
+                message = (
+
+                    f"[{self._sanitize(error_type, 100)}] "
+
+                    f"{message}"
+                )
+
+            path = error.get("path")
+
+            if isinstance(path, list):
+
+                safe_path = ".".join(
+
+                    self._sanitize(part, 100)
+
+                    for part in path
+                )
+
+                message += f" | path={safe_path}"
+
+            messages.append(message)
+
+        if len(errors) > 10:
+
+            messages.append(
+
+                f"{len(errors) - 10} additional errors."
+            )
+
+        return self._sanitize(
+
+            "; ".join(messages),
+
+            max_length=4000,
+        )
+
+    # =====================================================
+    # 21. GraphQL API
     # =====================================================
 
     def graphql(
@@ -339,13 +1151,18 @@ class GitHubClient:
             )
 
         payload = {
+
             "query": query,
+
             "variables": variables or {},
         }
 
         response = self._request(
+
             url=self.settings.graphql_url,
+
             method="POST",
+
             payload=payload,
         )
 
@@ -355,10 +1172,18 @@ class GitHubClient:
                 "Invalid GraphQL response."
             )
 
-        if response.get("errors"):
+        errors = response.get("errors")
+
+        if errors:
+
+            details = self._format_graphql_errors(
+                errors
+            )
 
             raise GitHubResponseError(
-                "GitHub GraphQL returned one or more errors."
+
+                "GitHub GraphQL returned one or more "
+                f"errors. {details}"
             )
 
         data = response.get("data")
@@ -372,7 +1197,7 @@ class GitHubClient:
         return data
 
     # =====================================================
-    # 09. REST Pagination
+    # 22. REST Pagination
     # =====================================================
 
     def paginate(
@@ -396,23 +1221,33 @@ class GitHubClient:
             )
 
             response = self.rest(
+
                 endpoint,
+
                 query,
             )
 
             if not isinstance(response, list):
 
                 raise GitHubResponseError(
-                    "Expected a paginated list."
+
+                    "Expected a paginated list. "
+
+                    f"Endpoint: {self._sanitize(endpoint)}"
                 )
 
             if any(
+
                 not isinstance(item, dict)
+
                 for item in response
             ):
 
                 raise GitHubResponseError(
-                    "Invalid paginated response item."
+
+                    "Invalid paginated response item. "
+
+                    f"Endpoint: {self._sanitize(endpoint)}"
                 )
 
             results.extend(response)
@@ -426,13 +1261,15 @@ class GitHubClient:
         return results
 
     # =====================================================
-    # 10. User Profile
+    # 23. User Profile
     # =====================================================
 
     def get_user(self) -> GitHubUser:
 
         username = quote(
+
             self.settings.username,
+
             safe="",
         )
 
@@ -440,7 +1277,10 @@ class GitHubClient:
             f"/users/{username}"
         )
 
-        if not isinstance(data, dict) or not data.get("login"):
+        if (
+            not isinstance(data, dict)
+            or not data.get("login")
+        ):
 
             raise GitHubResponseError(
                 "Invalid GitHub user response."
@@ -451,17 +1291,23 @@ class GitHubClient:
             username=data["login"],
 
             display_name=(
+
                 data.get("name")
+
                 or data["login"]
             ),
 
             profile_url=data.get(
+
                 "html_url",
+
                 "",
             ),
 
             avatar_url=data.get(
+
                 "avatar_url",
+
                 "",
             ),
 
@@ -478,13 +1324,15 @@ class GitHubClient:
             ),
 
             created_at=data.get(
+
                 "created_at",
+
                 "",
             ),
         )
 
     # =====================================================
-    # 11. Repository Languages
+    # 24. Repository Languages
     # =====================================================
 
     def get_repository_languages(
@@ -493,34 +1341,44 @@ class GitHubClient:
     ) -> dict[str, int]:
 
         repository_path = quote(
+
             full_name,
+
             safe="/",
         )
 
         response = self.rest(
+
             f"/repos/{repository_path}/languages"
         )
 
         if not isinstance(response, dict):
 
             raise GitHubResponseError(
-                "Invalid repository languages response."
+
+                "Invalid repository languages response. "
+
+                f"Repository: {self._sanitize(full_name)}"
             )
 
         return {
+
             str(language): int(size)
 
             for language, size in response.items()
 
             if (
+
                 isinstance(size, int)
+
                 and not isinstance(size, bool)
+
                 and size > 0
             )
         }
 
     # =====================================================
-    # 12. Public Repositories
+    # 25. Public Repositories
     # =====================================================
 
     def get_repositories(
@@ -529,7 +1387,9 @@ class GitHubClient:
     ) -> tuple[RepositoryStatistics, ...]:
 
         username = quote(
+
             self.settings.username,
+
             safe="",
         )
 
@@ -538,8 +1398,11 @@ class GitHubClient:
             f"/users/{username}/repos",
 
             {
+
                 "type": "owner",
+
                 "sort": "full_name",
+
                 "direction": "asc",
             },
         )
@@ -559,8 +1422,13 @@ class GitHubClient:
 
             owner = item.get("owner") or {}
 
+            # Only aggregate repositories owned
+            # by the configured GitHub account.
+
             if (
+
                 owner.get("login", "").casefold()
+
                 != self.settings.username.casefold()
             ):
 
@@ -593,14 +1461,18 @@ class GitHubClient:
                 continue
 
             if (
+
                 self.settings.exclude_forks
+
                 and is_fork
             ):
 
                 continue
 
             if (
+
                 self.settings.exclude_archived_repositories
+
                 and is_archived
             ):
 
@@ -611,6 +1483,7 @@ class GitHubClient:
             if include_languages:
 
                 languages = (
+
                     self.get_repository_languages(
                         full_name
                     )
@@ -620,11 +1493,15 @@ class GitHubClient:
 
                 RepositoryStatistics(
 
-                    name=item.get("name", ""),
+                    name=item.get(
+                        "name",
+                        "",
+                    ),
 
                     full_name=full_name,
 
                     stars=int(
+
                         item.get(
                             "stargazers_count",
                             0,
@@ -632,6 +1509,7 @@ class GitHubClient:
                     ),
 
                     forks=int(
+
                         item.get(
                             "forks_count",
                             0,
@@ -648,12 +1526,14 @@ class GitHubClient:
                 )
             )
 
-            seen.add(full_name.casefold())
+            seen.add(
+                full_name.casefold()
+            )
 
         return tuple(repositories)
 
     # =====================================================
-    # 13. Contribution Date Range
+    # 26. Contribution Date Range
     # =====================================================
 
     def get_contribution_range(
@@ -665,21 +1545,29 @@ class GitHubClient:
         )
 
         start_date = (
+
             end_date
+
             - timedelta(
+
                 days=self.settings.contribution_days - 1
             )
+
         ).replace(
+
             hour=0,
+
             minute=0,
+
             second=0,
+
             microsecond=0,
         )
 
         return start_date, end_date
 
     # =====================================================
-    # 14. Contribution Statistics
+    # 27. Contribution Statistics
     # =====================================================
 
     def get_contributions(
@@ -691,6 +1579,7 @@ class GitHubClient:
             return None
 
         start_date, end_date = (
+
             self.get_contribution_range()
         )
 
@@ -699,6 +1588,7 @@ class GitHubClient:
             CONTRIBUTIONS_QUERY,
 
             {
+
                 "username": self.settings.username,
 
                 "from": start_date.isoformat(),
@@ -728,7 +1618,7 @@ class GitHubClient:
         return collection
 
     # =====================================================
-    # 15. Rate Limit Information
+    # 28. Rate Limit Information
     # =====================================================
 
     def get_rate_limit(
@@ -748,7 +1638,7 @@ class GitHubClient:
         return response
 
     # =====================================================
-    # 16. Connection Verification
+    # 29. Connection Verification
     # =====================================================
 
     def verify_connection(
@@ -758,6 +1648,8 @@ class GitHubClient:
         user = self.get_user()
 
         return (
+
             user.username.casefold()
+
             == self.settings.username.casefold()
         )
