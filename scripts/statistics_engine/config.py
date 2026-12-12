@@ -3,6 +3,7 @@ Statistics Engine Configuration.
 
 Project: My Engineering Journey
 Author: Mina Nasser Enjilizy
+Version: 1.0.2
 
 Responsibilities:
 - Project paths
@@ -12,6 +13,8 @@ Responsibilities:
 - Request throttling
 - Retry and rate limit policies
 - Statistics preferences
+- Repository exclusion policy
+- Repository access configuration
 - Output file configuration
 - Centralized configuration validation
 """
@@ -20,9 +23,12 @@ from __future__ import annotations
 
 import math
 import os
+import re
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 
 
 # =========================================================
@@ -48,7 +54,7 @@ GITHUB_GRAPHQL_URL = "https://api.github.com/graphql"
 
 GITHUB_API_VERSION = "2022-11-28"
 
-USER_AGENT = "My-Engineering-Journey-Statistics/1.0.1"
+USER_AGENT = "My-Engineering-Journey-Statistics/1.0.2"
 
 
 # =========================================================
@@ -95,7 +101,59 @@ EXCLUDE_ARCHIVED_REPOSITORIES = False
 
 
 # =========================================================
-# 06. Output Configuration
+# 06. Repository Exclusion Policy
+# =========================================================
+#
+# Explicitly excluded repositories.
+#
+# Format:
+#
+#     "owner/repository": "reason"
+#
+# Repository matching is case-insensitive.
+#
+# Exclusions must be explicitly configured.
+#
+# Unknown permission errors must not result in automatic
+# repository exclusion.
+#
+# Repository exclusions apply to repository-based
+# statistics, not GitHub's account-wide contribution
+# statistics.
+#
+# =========================================================
+
+EXCLUDED_REPOSITORIES: Mapping[str, str] = (
+    MappingProxyType(
+        {
+            # ---------------------------------------------
+            # GitHub Repository Access Block
+            #
+            # Repository: MinaNasser/Netflix-colon
+            # HTTP Status: 403 Forbidden
+            # Reason: Trademark
+            # Blocked Since: 2025-06-26T13:29:15Z
+            #
+            # Confirmed through GitHub REST API.
+            # ---------------------------------------------
+
+            "MinaNasser/Netflix-colon": "trademark",
+        }
+    )
+)
+
+
+# ---------------------------------------------------------
+# Repository Name Validation
+# ---------------------------------------------------------
+
+REPOSITORY_FULL_NAME_PATTERN = re.compile(
+    r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"
+)
+
+
+# =========================================================
+# 07. Output Configuration
 # =========================================================
 
 SUPPORTED_THEMES = (
@@ -117,7 +175,7 @@ EXPECTED_SVG_COUNT = (
 
 
 # =========================================================
-# 07. Application Settings
+# 08. Application Settings
 # =========================================================
 
 @dataclass(frozen=True)
@@ -209,8 +267,80 @@ class Settings:
 
     themes: tuple[str, ...] = SUPPORTED_THEMES
 
+    # -----------------------------------------------------
+    # Repository Exclusion Configuration
+    # -----------------------------------------------------
+
+    excluded_repositories: Mapping[str, str] = field(
+        default_factory=lambda: EXCLUDED_REPOSITORIES,
+        hash=False,
+    )
+
+    # -----------------------------------------------------
+    # Internal Repository Exclusion Lookup
+    # -----------------------------------------------------
+
+    _repository_exclusion_lookup: Mapping[str, str] = field(
+        init=False,
+        repr=False,
+        compare=False,
+        hash=False,
+    )
+
     # =====================================================
-    # 08. Authentication
+    # 09. Settings Initialization
+    # =====================================================
+
+    def __post_init__(self) -> None:
+        """
+        Initialize immutable repository exclusion settings.
+
+        A defensive copy prevents external dictionaries
+        from modifying the active exclusion policy after
+        settings initialization.
+        """
+
+        if not isinstance(
+            self.excluded_repositories,
+            Mapping,
+        ):
+
+            raise ValueError(
+                "Excluded repositories must be "
+                "a mapping of repository names to reasons."
+            )
+
+        exclusions = dict(
+            self.excluded_repositories
+        )
+
+        object.__setattr__(
+            self,
+            "excluded_repositories",
+            MappingProxyType(exclusions),
+        )
+
+        self._validate_repository_exclusion_settings()
+
+        normalized_exclusions = {
+
+            self.normalize_repository_name(full_name): (
+                reason.strip()
+            )
+
+            for full_name, reason in exclusions.items()
+        }
+
+        object.__setattr__(
+            self,
+            "_repository_exclusion_lookup",
+            MappingProxyType(
+                normalized_exclusions
+            ),
+        )
+
+    # =====================================================
+    # 10. Authentication
     # =====================================================
 
     @property
@@ -220,7 +350,93 @@ class Settings:
         return bool(self.token)
 
     # =====================================================
-    # 09. Settings Validation
+    # 11. Repository Name Normalization
+    # =====================================================
+
+    @staticmethod
+    def normalize_repository_name(
+        full_name: str,
+    ) -> str:
+        """
+        Normalize a repository name for case-insensitive
+        comparison.
+
+        Example:
+            MinaNasser/Netflix-colon
+            -> minanasser/netflix-colon
+        """
+
+        if not isinstance(full_name, str):
+
+            raise ValueError(
+                "Repository full name must be a string."
+            )
+
+        return full_name.strip().casefold()
+
+    # =====================================================
+    # 12. Repository Exclusion Lookup
+    # =====================================================
+
+    def get_repository_exclusion_reason(
+        self,
+        full_name: str,
+    ) -> str | None:
+        """
+        Return the configured exclusion reason.
+
+        Returns None when the repository is not explicitly
+        excluded.
+        """
+
+        normalized_name = (
+            self.normalize_repository_name(
+                full_name
+            )
+        )
+
+        return self._repository_exclusion_lookup.get(
+            normalized_name
+        )
+
+    def is_repository_excluded(
+        self,
+        full_name: str,
+    ) -> bool:
+        """
+        Determine whether a repository is explicitly
+        excluded from repository-based statistics.
+        """
+
+        return (
+            self.get_repository_exclusion_reason(
+                full_name
+            )
+            is not None
+        )
+
+    @property
+    def excluded_repository_count(self) -> int:
+        """
+        Return the number of configured exclusions.
+
+        This represents configured exclusions, not the
+        number of exclusions actually matched during a
+        generation run.
+        """
+
+        return len(
+            self._repository_exclusion_lookup
+        )
+
+    @property
+    def has_repository_exclusions(self) -> bool:
+        """Return whether repository exclusions exist."""
+
+        return self.excluded_repository_count > 0
+
+    # =====================================================
+    # 13. Settings Validation
     # =====================================================
 
     def validate(self) -> None:
@@ -234,10 +450,12 @@ class Settings:
 
         self._validate_statistics_settings()
 
+        self._validate_repository_exclusion_settings()
+
         self._validate_rendering_settings()
 
     # =====================================================
-    # 10. Account Validation
+    # 14. Account Validation
     # =====================================================
 
     def _validate_account(self) -> None:
@@ -249,7 +467,7 @@ class Settings:
             )
 
     # =====================================================
-    # 11. API Settings Validation
+    # 15. API Settings Validation
     # =====================================================
 
     def _validate_api_settings(self) -> None:
@@ -281,7 +499,7 @@ class Settings:
             )
 
     # =====================================================
-    # 12. Retry Settings Validation
+    # 16. Retry Settings Validation
     # =====================================================
 
     def _validate_retry_settings(self) -> None:
@@ -356,7 +574,7 @@ class Settings:
             )
 
     # =====================================================
-    # 13. Statistics Settings Validation
+    # 17. Statistics Settings Validation
     # =====================================================
 
     def _validate_statistics_settings(self) -> None:
@@ -375,7 +593,156 @@ class Settings:
             )
 
     # =====================================================
-    # 14. Rendering Settings Validation
+    # 18. Repository Exclusion Settings Validation
+    # =====================================================
+
+    def _validate_repository_exclusion_settings(
+        self,
+    ) -> None:
+        """
+        Validate the explicit repository exclusion policy.
+
+        Validation rules:
+        - Configuration must be a mapping.
+        - Repository names must use owner/repository format.
+        - Repository names must not contain whitespace.
+        - Exclusion reasons must be non-empty strings.
+        - Exclusion reasons must not contain control
+          characters.
+        - Duplicate case-insensitive names are rejected.
+        """
+
+        if not isinstance(
+            self.excluded_repositories,
+            Mapping,
+        ):
+
+            raise ValueError(
+                "Excluded repositories must be "
+                "a mapping."
+            )
+
+        normalized_names: set[str] = set()
+
+        for full_name, reason in (
+            self.excluded_repositories.items()
+        ):
+
+            # ---------------------------------------------
+            # Validate Repository Name Type
+            # ---------------------------------------------
+
+            if not isinstance(full_name, str):
+
+                raise ValueError(
+                    "Excluded repository names "
+                    "must be strings."
+                )
+
+            # ---------------------------------------------
+            # Validate Repository Name Whitespace
+            # ---------------------------------------------
+
+            if full_name != full_name.strip():
+
+                raise ValueError(
+                    "Excluded repository names must not "
+                    "contain leading or trailing whitespace."
+                )
+
+            # ---------------------------------------------
+            # Validate Repository Full Name
+            # ---------------------------------------------
+
+            if not REPOSITORY_FULL_NAME_PATTERN.fullmatch(
+                full_name
+            ):
+
+                raise ValueError(
+                    "Excluded repository names must "
+                    "use owner/repository format."
+                )
+
+            # ---------------------------------------------
+            # Validate Repository Path Components
+            # ---------------------------------------------
+
+            owner, repository = full_name.split(
+                "/",
+                maxsplit=1,
+            )
+
+            if (
+                not owner
+                or owner.startswith("-")
+                or owner.endswith("-")
+                or "--" in owner
+            ):
+
+                raise ValueError(
+                    "Excluded repository owner "
+                    "contains an invalid name."
+                )
+
+            if repository in {".", ".."}:
+
+                raise ValueError(
+                    "Excluded repository contains "
+                    "an invalid repository name."
+                )
+
+            # ---------------------------------------------
+            # Validate Exclusion Reason
+            # ---------------------------------------------
+
+            if (
+                not isinstance(reason, str)
+                or not reason.strip()
+            ):
+
+                raise ValueError(
+                    "Every excluded repository must "
+                    "have a non-empty exclusion reason."
+                )
+
+            # ---------------------------------------------
+            # Prevent Control Characters in Reasons
+            # ---------------------------------------------
+
+            if any(
+                ord(character) < 32
+                or 127 <= ord(character) <= 159
+                for character in reason
+            ):
+
+                raise ValueError(
+                    "Repository exclusion reasons must "
+                    "not contain control characters."
+                )
+
+            # ---------------------------------------------
+            # Detect Case-Insensitive Duplicates
+            # ---------------------------------------------
+
+            normalized_name = (
+                self.normalize_repository_name(
+                    full_name
+                )
+            )
+
+            if normalized_name in normalized_names:
+
+                raise ValueError(
+                    "Duplicate excluded repository: "
+                    f"{full_name}"
+                )
+
+            normalized_names.add(
+                normalized_name
+            )
+
+    # =====================================================
+    # 19. Rendering Settings Validation
     # =====================================================
 
     def _validate_rendering_settings(self) -> None:
@@ -401,7 +768,7 @@ class Settings:
                 )
 
     # =====================================================
-    # 15. Directory Management
+    # 20. Directory Management
     # =====================================================
 
     def ensure_directories(self) -> None:
@@ -414,7 +781,7 @@ class Settings:
 
 
 # =========================================================
-# 16. Settings Factory
+# 21. Settings Factory
 # =========================================================
 
 def get_settings() -> Settings:
