@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="480" height="330" viewBox="0 0 480 330" role="img" aria-labelledby="title description">
 <title id="title">MinaNasser GitHub Statistics</title>
-<desc id="description">Owned public repositories, excluding forks; 57/58 eligible repositories included, 1 explicitly excluded; GitHub-visible account contributions over 365 days</desc>
+<desc id="description">Owned public repositories, excluding forks; 57/58 eligible repositories included, 1 explicitly excluded; GitHub-visible account contributions from 2019-04-17 to 2026-12-12; Activity heatmap: last 365 days</desc>
 <rect x="0.75" y="0.75" width="478.5" height="328.5" rx="12" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
 <g transform="translate(24 22) scale(1.0)" fill="none" stroke="#059669" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12H7L10 4L14 20L17 12H22"/></g>
 <text x="60" y="38" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" text-anchor="start" fill="#047857">GitHub Statistics</text>
-<text x="24" y="60" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#64748B">Included public repos / account contributions</text>
+<text x="24" y="60" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#64748B">Account contributions: 2019-04-17 to 2026-12-12</text>
 <line x1="24" y1="74" x2="456" y2="74" stroke="#D1D5DB" stroke-width="1"/>
 <g transform="translate(24 82) scale(0.75)" fill="none" stroke="#059669" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L15 8L22 9L17 14L18 21L12 18L6 21L7 14L2 9L9 8Z"/></g>
 <text x="54" y="96" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="500" text-anchor="start" fill="#0F172A">Repository Stars</text>
 <text x="456" y="96" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" text-anchor="end" fill="#059669">21</text>
 <g transform="translate(24 107) scale(0.75)" fill="none" stroke="#059669" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M2 12H7M17 12H22"/></g>
 <text x="54" y="121" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="500" text-anchor="start" fill="#0F172A">Commit Contributions</text>
-<text x="456" y="121" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" text-anchor="end" fill="#059669">554</text>
+<text x="456" y="121" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" text-anchor="end" fill="#059669">1,715</text>
 <g transform="translate(24 132) scale(0.75)" fill="none" stroke="#059669" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/><path d="M6 8V16M18 16V8L14 4M14 4H20M14 4V10"/></g>
 <text x="54" y="146" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="500" text-anchor="start" fill="#0F172A">Pull Request Contributions</text>
-<text x="456" y="146" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" text-anchor="end" fill="#059669">3</text>
+<text x="456" y="146" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" text-anchor="end" fill="#059669">4</text>
 <g transform="translate(24 157) scale(0.75)" fill="none" stroke="#059669" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7V13M12 17H12.01"/></g>
 <text x="54" y="171" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="500" text-anchor="start" fill="#0F172A">Issue Contributions</text>
 <text x="456" y="171" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" text-anchor="end" fill="#059669">0</text>
