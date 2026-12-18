@@ -17,7 +17,6 @@
      01. HERO & PERSONAL BRANDING
      ========================================================= -->
 
-
 <div align="center">
 
 <img
