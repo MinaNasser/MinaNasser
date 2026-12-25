@@ -9,12 +9,12 @@
 <rect x="24" y="91" width="432" height="12" rx="6" fill="#21262D" stroke="none" stroke-width="0"/>
 <defs><clipPath id="language-bar"><rect x="24" y="91" width="432" height="12" rx="6"/></clipPath></defs>
 <g clip-path="url(#language-bar)">
-<rect x="24.0" y="91" width="94.50935962948851" height="12" rx="0" fill="#F1E05A" stroke="none" stroke-width="0"/>
-<rect x="118.50935962948851" y="91" width="91.17557442209159" height="12" rx="0" fill="#E34C26" stroke="none" stroke-width="0"/>
-<rect x="209.68493405158011" y="91" width="75.70382564708406" height="12" rx="0" fill="#563D7C" stroke="none" stroke-width="0"/>
-<rect x="285.38875969866416" y="91" width="75.38449656471839" height="12" rx="0" fill="#178600" stroke="none" stroke-width="0"/>
-<rect x="360.77325626338256" y="91" width="37.23949044169284" height="12" rx="0" fill="#3178C6" stroke="none" stroke-width="0"/>
-<rect x="398.0127467050754" y="91" width="57.987253294924585" height="12" rx="0" fill="#8B949E" stroke="none" stroke-width="0"/>
+<rect x="24.0" y="91" width="94.50930152561754" height="12" rx="0" fill="#F1E05A" stroke="none" stroke-width="0"/>
+<rect x="118.50930152561754" y="91" width="91.17559011927894" height="12" rx="0" fill="#E34C26" stroke="none" stroke-width="0"/>
+<rect x="209.68489164489648" y="91" width="75.70383868058718" height="12" rx="0" fill="#563D7C" stroke="none" stroke-width="0"/>
+<rect x="285.38873032548366" y="91" width="75.38450954324442" height="12" rx="0" fill="#178600" stroke="none" stroke-width="0"/>
+<rect x="360.77323986872807" y="91" width="37.239496853007076" height="12" rx="0" fill="#3178C6" stroke="none" stroke-width="0"/>
+<rect x="398.01273672173517" y="91" width="57.987263278264834" height="12" rx="0" fill="#8B949E" stroke="none" stroke-width="0"/>
 </g>
 <circle cx="30.0" cy="132" r="5" fill="#F1E05A"/>
 <text x="42.0" y="136" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" text-anchor="start" fill="#ECFDF5">JavaScript</text>
@@ -38,5 +38,5 @@
 <text x="24" y="283" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start" fill="#8B949E">57/58 eligible repos included | 1 excluded</text>
 <line x1="24" y1="295" x2="456" y2="295" stroke="#30363D" stroke-width="1"/>
 <text x="24" y="315" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="start" fill="#8B949E">MY ENGINEERING JOURNEY</text>
-<text x="456" y="315" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="end" fill="#8B949E">Updated 2026-12-24</text>
+<text x="456" y="315" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="end" fill="#8B949E">Updated 2026-12-25</text>
 </svg>
