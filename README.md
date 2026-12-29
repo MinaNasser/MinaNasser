@@ -5,7 +5,6 @@
      Personal Brand: My Engineering Journey
      Primary Color: #00A86B
 
-
      Design System:
      - Custom SVG Branding
      - Local Technology Icons
